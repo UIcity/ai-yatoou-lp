@@ -464,7 +464,7 @@ async function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   if (IN_ARTIFACT) {
     const d = await cap('downloads');
-    if (!d) { toast('この表示ではファイルを保存できません', true); return false; }
+    if (!d) { toast('この表示ではファイルを保存できません。「設定・データ」の「文字でコピー」でバックアップできます', true); return false; }
     try { await d.save({ filename: name, data: blob }); return true; }
     catch (e) { if (e?.code !== 'declined') toast(e?.code === 'too_large' ? 'ファイルが大きすぎて保存できません。「名刺画像も含める」を外してください' : `保存できませんでした（${e?.code || 'error'}）`, true); return false; }
   }
@@ -1584,6 +1584,7 @@ function dealModal(d0, after) {
 
 /* ================= SETTINGS ================= */
 async function renderSettings() {
+  const dlOk = !!(await cap('downloads'));
   const est = await navigator.storage?.estimate?.().catch(() => null);
   const persisted = await navigator.storage?.persisted?.().catch(() => false);
   const key = LS.get('apiKey', '');
@@ -1600,7 +1601,7 @@ async function renderSettings() {
       </section>
       ${IN_ARTIFACT ? `<section class="panel"><h2>${icon('sparkle')}AI読み取り</h2>
         <p class="small muted" style="margin-top:0">名刺登録画面の「AIで読み取り」は、あなたの Claude アカウントで名刺画像を読み取ります。APIキーは不要です。初回に Claude への送信を許可するか確認が表示されます。送信したくない場合は「端末内OCR」か手入力をお使いください。</p>
-        <div class="small">状態: <b>${aiSample ? '利用できます' : aiSample === undefined ? '確認中…' : 'この表示では利用できません（ログインしていない場合など）'}</b></div>
+        <div class="small">状態: <b>${aiSample ? '利用できます' : aiSample === undefined ? '確認中…' : 'この表示では使えません（Claudeにログインしていない場合など）。名刺は端末内OCRで自動的に読み取ります'}</b></div>
       </section>` : `<section class="panel"><h2>${icon('sparkle')}AI読み取り（任意）</h2>
         <p class="small muted" style="margin-top:0">Claude APIキーを登録すると、名刺画像をAIで高精度に読み取れます。キーはこの端末のブラウザ内にのみ保存され、読み取り時は名刺画像が Anthropic のAPIへ直接送信されます。社内のAPI利用ルール・個人情報の取り扱い方針に沿ってご利用ください。</p>
         <div class="form-grid">
@@ -1615,10 +1616,11 @@ async function renderSettings() {
         <p class="small muted" style="margin-top:0">データはこのブラウザ内（IndexedDB）にのみ保存されています。ブラウザのデータ削除や端末の故障に備え、定期的にバックアップしてください。</p>
         <label class="row-flex small" style="margin-bottom:10px"><input type="checkbox" id="withImg" checked style="accent-color:var(--accent)">名刺画像も含める（ファイルが大きくなります）</label>
         <div class="row-flex"><button class="btn dark" id="exJson">JSONバックアップ</button><button class="btn" id="exCsv">CSV（Excel）</button><button class="btn" id="exVcf">vCard（全件）</button></div>
+        ${IN_ARTIFACT ? `<hr class="sep"><div class="row-flex"><button class="btn" id="exCopy">文字でコピー（画像なし）</button><span class="small muted" style="flex:1;min-width:200px">${dlOk ? 'ファイル保存の代わりにも使えます。' : 'この表示ではファイルを保存できないため、こちらでバックアップしてください。'}</span></div>` : ''}
       </section>
       <section class="panel"><h2>${icon('upload')}インポート</h2>
         <p class="small muted" style="margin-top:0">JSONバックアップから復元、またはCSVから連絡先を取り込みます（CSVは「氏名, 会社名, メール…」などの見出し行が必要。本アプリのCSV出力形式に対応）。</p>
-        <div class="row-flex"><label class="btn">JSONから復元<input type="file" accept=".json,application/json" id="imJson" hidden></label><label class="btn">CSVを取り込む<input type="file" accept=".csv,text/csv" id="imCsv" hidden></label></div>
+        <div class="row-flex"><label class="btn">JSONから復元<input type="file" accept=".json,application/json" id="imJson" hidden></label><label class="btn">CSVを取り込む<input type="file" accept=".csv,text/csv" id="imCsv" hidden></label><button class="btn" id="imPaste">貼り付けて復元</button></div>
       </section>
       <section class="panel"><h2>ストレージ</h2>
         <dl class="dl"><dt>連絡先</dt><dd>${S.contacts.length}件</dd><dt>活動履歴</dt><dd>${S.activities.length}件</dd><dt>商談</dt><dd>${S.deals.length}件</dd>
@@ -1635,6 +1637,8 @@ async function renderSettings() {
   $('#model')?.addEventListener('change', e => LS.set('model', e.target.value));
   $('#rmKey')?.addEventListener('click', () => { LS.set('apiKey', ''); toast('APIキーを削除しました'); renderSettings(); });
   $('#exJson').onclick = () => exportJSON($('#withImg').checked);
+  $('#exCopy')?.addEventListener('click', copyBackup);
+  $('#imPaste').onclick = pasteRestore;
   $('#exCsv').onclick = () => download(`名刺CRM_連絡先_${today()}.csv`, toCSV(S.contacts), 'text/csv');
   $('#exVcf').onclick = () => download(`名刺CRM_${today()}.vcf`, toVCard(S.contacts), 'text/vcard');
   $('#imJson').onchange = async e => { const f = e.target.files[0]; if (f) { await importJSON(f); renderSettings(); } };
@@ -1651,6 +1655,23 @@ function applyTheme() { if (IN_ARTIFACT) return; const t = LS.get('theme', 'auto
 
 /* ---------- import / export ---------- */
 const blobToDataURL = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+// ファイル保存ができない表示（ログインしていない閲覧者など）向け: 文字データをクリップボードへ
+function backupText() { return JSON.stringify({ app: 'meishi-crm', version: 1, exportedAt: new Date().toISOString(), contacts: S.contacts.map(c => ({ ...c, thumb: '' })), activities: S.activities, deals: S.deals, images: [] }); }
+async function copyBackup() {
+  const text = backupText();
+  try { await navigator.clipboard.writeText(text); toast(`連絡先${S.contacts.length}件のバックアップをコピーしました。メモ帳やメールの下書きに貼り付けて保管してください`); }
+  catch {
+    const m = openModal(`<h3>バックアップ（文字データ）</h3><p class="small muted" style="margin-top:0">自動でコピーできなかったため表示しています。全選択してコピーし、メモ帳などに保管してください。</p><textarea class="input" id="bk" rows="8" readonly></textarea><div class="acts"><button class="btn" data-close>閉じる</button></div>`);
+    const ta = $('#bk', m); ta.value = text; ta.focus(); ta.select();
+  }
+}
+function pasteRestore() {
+  const m = openModal(`<h3>貼り付けて復元</h3><p class="small muted" style="margin-top:0">「文字でコピー」で保管したバックアップを貼り付けてください。</p><textarea class="input" id="rs" rows="8" placeholder='{"app":"meishi-crm", ...}'></textarea><div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn dark" id="rsgo">復元する</button></div>`);
+  $('#rsgo', m).onclick = async () => {
+    let data; try { data = JSON.parse($('#rs', m).value.trim()); } catch { return toast('貼り付けた内容を読み取れませんでした。全文を貼り付けてください', true); }
+    closeModal(); await importData(data); route();
+  };
+}
 async function exportJSON(withImg) {
   const out = { app: 'meishi-crm', version: 1, exportedAt: new Date().toISOString(), contacts: S.contacts, activities: S.activities, deals: S.deals, images: [] };
   if (withImg) for (const r of await dbAll('images')) if (r.blob) out.images.push({ id: r.id, dataUrl: await blobToDataURL(r.blob) });
@@ -1658,7 +1679,10 @@ async function exportJSON(withImg) {
 }
 async function importJSON(file) {
   let data; try { data = JSON.parse(await file.text()); } catch { return toast('JSONを読み込めませんでした', true); }
-  if (data.app !== 'meishi-crm') return toast('名刺CRMのバックアップファイルではありません', true);
+  return importData(data);
+}
+async function importData(data) {
+  if (data?.app !== 'meishi-crm') return toast('名刺CRMのバックアップファイルではありません', true);
   if (!await confirmBox(`連絡先${data.contacts?.length || 0}件・商談${data.deals?.length || 0}件を復元します（同じIDのデータは上書き）。`, '復元する')) return;
   for (const im of data.images || []) { const blob = await (await fetch(im.dataUrl)).blob(); await dbPut('images', { id: im.id, blob }); }
   for (const s of ['contacts', 'activities', 'deals']) for (const v of data[s] || []) await dbPut(s, v);
