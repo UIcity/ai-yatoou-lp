@@ -10,6 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="名刺CRM">
@@ -157,6 +160,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dl dt{color:var(--muted);font-size:12.5px;padding-top:1px}
 .dl dd{margin:0;word-break:break-word}
 .dl a{color:var(--info)}
+.dl .copy{padding:1px 7px;margin-left:6px;font-size:11px;font-weight:500;color:var(--muted);vertical-align:1px}
 .cards-img{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cards-img img{width:100%;aspect-ratio:91/55;object-fit:contain;background:var(--surface2);border-radius:8px;border:1px solid var(--line);cursor:zoom-in}
 .hero{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
@@ -276,23 +280,23 @@ details.raw pre{white-space:pre-wrap;font-size:12.5px;background:var(--surface2)
 <body>
 <div class="app">
   <aside class="side" aria-label="メインメニュー">
-    <a class="logo" href="#/dashboard"><img src="icon.svg" alt="">名刺CRM</a>
-    <a class="nav cta" href="#/scan" data-nav="scan"><svg class="i"><use href="#i-camera"/></svg>名刺を登録</a>
-    <a class="nav" href="#/dashboard" data-nav="dashboard"><svg class="i"><use href="#i-home"/></svg>ダッシュボード</a>
-    <a class="nav" href="#/contacts" data-nav="contacts"><svg class="i"><use href="#i-users"/></svg>連絡先</a>
-    <a class="nav" href="#/companies" data-nav="companies"><svg class="i"><use href="#i-building"/></svg>会社</a>
-    <a class="nav" href="#/deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
-    <a class="nav" href="#/settings" data-nav="settings"><svg class="i"><use href="#i-gear"/></svg>設定・データ</a>
+    <a class="logo" href="#dashboard"><img src="icon.svg" alt="">名刺CRM</a>
+    <a class="nav cta" href="#scan" data-nav="scan"><svg class="i"><use href="#i-camera"/></svg>名刺を登録</a>
+    <a class="nav" href="#dashboard" data-nav="dashboard"><svg class="i"><use href="#i-home"/></svg>ダッシュボード</a>
+    <a class="nav" href="#contacts" data-nav="contacts"><svg class="i"><use href="#i-users"/></svg>連絡先</a>
+    <a class="nav" href="#companies" data-nav="companies"><svg class="i"><use href="#i-building"/></svg>会社</a>
+    <a class="nav" href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
+    <a class="nav" href="#data" data-nav="data"><svg class="i"><use href="#i-gear"/></svg>設定・データ</a>
     <div class="foot">データはこの端末のブラウザ内に保存されます。定期的に「設定・データ」からバックアップしてください。</div>
   </aside>
   <main id="view" tabindex="-1"></main>
 </div>
 <nav class="tabbar" aria-label="メインメニュー">
-  <a href="#/dashboard" data-nav="dashboard"><svg class="i"><use href="#i-home"/></svg>ホーム</a>
-  <a href="#/contacts" data-nav="contacts companies"><svg class="i"><use href="#i-users"/></svg>連絡先</a>
-  <a href="#/scan" class="cta" data-nav="scan"><span class="dot"><svg class="i"><use href="#i-camera"/></svg></span>登録</a>
-  <a href="#/deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
-  <a href="#/settings" data-nav="settings"><svg class="i"><use href="#i-gear"/></svg>設定</a>
+  <a href="#dashboard" data-nav="dashboard"><svg class="i"><use href="#i-home"/></svg>ホーム</a>
+  <a href="#contacts" data-nav="contacts companies"><svg class="i"><use href="#i-users"/></svg>連絡先</a>
+  <a href="#scan" class="cta" data-nav="scan"><span class="dot"><svg class="i"><use href="#i-camera"/></svg></span>登録</a>
+  <a href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
+  <a href="#data" data-nav="data"><svg class="i"><use href="#i-gear"/></svg>設定</a>
 </nav>
 <div id="modal" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -365,23 +369,50 @@ const yenShort = n => { n = Number(n) || 0; if (n >= 1e8) return (n / 1e8).toFix
 const stageName = (list, k) => (list.find(s => s[0] === k) || list[0])[1];
 const initials = c => (c.name || c.company || '?').replace(/\s/g, '').slice(0, 1);
 const normCo = s => (s || '').normalize('NFKC').replace(/株式会社|有限会社|合同会社|\(株\)|\(有\)|\s|,|\.|inc|co|ltd|corporation|corp/gi, '').toLowerCase();
+const coKey = s => { let h = 5381; for (const ch of normCo(s)) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return h.toString(36); };
 const splitTags = s => [...new Set(String(s || '').split(/[,、，\s]+/).map(t => t.trim().replace(/^#/, '')).filter(Boolean))];
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('meishi.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('meishi.' + k, JSON.stringify(v)); } catch { } },
 };
 const debounce = (fn, ms = 150) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-function download(name, data, type) {
+async function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
+  if (IN_ARTIFACT) {
+    const d = await cap('downloads');
+    if (!d) { toast('この表示ではファイルを保存できません', true); return false; }
+    try { await d.save({ filename: name, data: blob }); return true; }
+    catch (e) { if (e?.code !== 'declined') toast(e?.code === 'too_large' ? 'ファイルが大きすぎて保存できません。「名刺画像も含める」を外してください' : `保存できませんでした（${e?.code || 'error'}）`, true); return false; }
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return true;
 }
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('スクリプトを読み込めませんでした: ' + src)); document.head.appendChild(s); });
 }
 const icon = (id, cls = '') => `<svg class="i ${cls}"><use href="#i-${id}"/></svg>`;
 
-/* ---------- IndexedDB ---------- */
+/* ---------- claude.ai 上で公開したときの機能（なければ通常のWebページとして動作） ---------- */
+const IN_ARTIFACT = typeof window.claude?.use === 'function';
+const capCache = {};
+const cap = name => IN_ARTIFACT ? (capCache[name] ||= Promise.resolve().then(() => window.claude.use(name)).catch(() => null)) : Promise.resolve(null);
+let aiSample; // undefined=確認中 / null=使えない / {fn, lim}
+async function resolveAISample() {
+  if (aiSample !== undefined) return aiSample;
+  const fn = await cap('sample'); let lim = null;
+  if (fn) lim = await fn.limits().catch(() => null);
+  aiSample = fn && lim?.images ? { fn, lim } : null;
+  return aiSample;
+}
+function aiMode() {
+  if (aiSample) return 'claude';
+  if (!IN_ARTIFACT && LS.get('apiKey', '')) return 'key';
+  if (IN_ARTIFACT && aiSample === undefined) return 'pending';
+  return null;
+}
+
+/* ---------- IndexedDB（使えない環境ではメモリ保存に切り替え） ---------- */
 let dbp;
 function db() {
   return dbp ||= new Promise((res, rej) => {
@@ -394,8 +425,16 @@ function db() {
     r.onerror = () => rej(r.error);
   });
 }
+let MEM = null; // IndexedDB が使えないときの一時保存
+function memOp(store, fn) {
+  const m = MEM[store];
+  const os = { getAll: () => ({ result: [...m.values()].map(v => structuredClone(v)) }), get: id => ({ result: m.has(id) ? structuredClone(m.get(id)) : undefined }), put: v => { m.set(v.id, structuredClone(v)); return { result: v.id }; }, delete: id => { m.delete(id); return {}; }, clear: () => { m.clear(); return {}; } };
+  return Promise.resolve(fn(os)?.result);
+}
 async function idb(store, mode, fn) {
-  const d = await db();
+  if (MEM) return memOp(store, fn);
+  let d;
+  try { d = await db(); } catch (e) { MEM = { contacts: new Map(), activities: new Map(), deals: new Map(), images: new Map() }; ui.memOnly = true; return memOp(store, fn); }
   return new Promise((res, rej) => {
     const t = d.transaction(store, mode); const req = fn(t.objectStore(store));
     t.oncomplete = () => res(req?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
@@ -464,16 +503,19 @@ function showImage(src) { openModal(`<img src="${src}" alt="名刺画像"><div c
 /* ---------- router ---------- */
 const view = $('#view');
 const routes = {
-  dashboard: renderDashboard, contacts: renderContacts, contact: renderContact, scan: renderScan, edit: id => renderScan(id),
-  companies: renderCompanies, company: renderCompany, deals: renderDeals, settings: renderSettings,
+  dashboard: renderDashboard, contacts: renderContacts, contact: renderContact, scan: () => renderScan(), edit: id => renderScan(id),
+  companies: renderCompanies, company: renderCompany, deals: renderDeals, data: renderSettings,
 };
 async function route() {
   ui.urls.forEach(u => URL.revokeObjectURL(u)); ui.urls = [];
   closeModal();
-  const [, name = 'dashboard', ...rest] = location.hash.replace(/^#/, '').split('/');
+  // ハッシュは「#名前」または「#名前-ID」（埋め込み先でも壊れないよう英数字とハイフンのみ）
+  const h = location.hash.replace(/^#\/?/, ''); const di = h.indexOf('-');
+  const name = (di < 0 ? h : h.slice(0, di)) || 'dashboard'; const arg = di < 0 ? '' : h.slice(di + 1);
+  ui.route = name;
   const fn = routes[name] || renderDashboard;
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav.split(' ').includes(name === 'contact' ? 'contacts' : name === 'company' ? 'companies' : name === 'edit' ? 'scan' : name)));
-  try { await fn(decodeURIComponent(rest.join('/'))); } catch (e) { console.error(e); view.innerHTML = `<div class="alert err">表示中にエラーが発生しました: ${esc(e.message)}</div>`; }
+  try { await fn(arg); } catch (e) { console.error(e); view.innerHTML = `<div class="alert err">表示中にエラーが発生しました: ${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -497,8 +539,9 @@ function renderDashboard() {
   const maxAmt = Math.max(1, ...byStage.map(s => s.amt));
 
   view.innerHTML = `
-  <div class="page-head"><h1>ダッシュボード</h1><span class="sp"></span><a class="btn primary" href="#/scan">${icon('camera')}名刺を登録</a></div>
-  ${cs.length ? '' : `<div class="panel empty" style="margin-bottom:16px"><b style="color:var(--text);font-size:16px">ようこそ。まずは名刺を1枚登録してみましょう。</b><br>スマホのカメラで撮影するだけで、氏名・会社・連絡先を自動で読み取ります。<br><a class="btn primary" href="#/scan">${icon('camera')}名刺を登録</a> <button class="btn" id="sample">サンプルデータで試す</button></div>`}
+  <div class="page-head"><h1>ダッシュボード</h1><span class="sp"></span><a class="btn primary" href="#scan">${icon('camera')}名刺を登録</a></div>
+  ${noticeHtml()}
+  ${cs.length ? '' : `<div class="panel empty" style="margin-bottom:16px"><b style="color:var(--text);font-size:16px">ようこそ。まずは名刺を1枚登録してみましょう。</b><br>スマホのカメラで撮影するだけで、氏名・会社・連絡先を自動で読み取ります。<br><a class="btn primary" href="#scan">${icon('camera')}名刺を登録</a> <button class="btn" id="sample">サンプルデータで試す</button></div>`}
   <div class="grid g4" style="margin-bottom:16px">
     <div class="panel kpi"><div class="l">登録名刺</div><div class="v">${cs.length.toLocaleString()}<small>枚</small></div><div class="s">今月 +${newThisMonth}</div></div>
     <div class="panel kpi"><div class="l">要フォロー（7日以内）</div><div class="v">${follows.length}<small>件</small></div><div class="s">${follows.filter(c => c.nextAction.date < t).length} 件が期限切れ</div></div>
@@ -511,26 +554,27 @@ function renderDashboard() {
         ${follows.length ? `<ul class="fl">${follows.map(c => {
           const d = c.nextAction.date, cls = d < t ? 'overdue' : d === t ? 'today' : '';
           return `<li><span class="date ${cls}">${d < t ? '期限切れ<br>' : d === t ? '今日<br>' : ''}${shortDate(d)}</span>
-          <div class="t"><a href="#/contact/${c.id}">${esc(c.nextAction.text || '次回アクション')}</a><div class="s">${esc(c.name)}${c.company ? '・' + esc(c.company) : ''}</div></div>
+          <div class="t"><a href="#contact-${c.id}">${esc(c.nextAction.text || '次回アクション')}</a><div class="s">${esc(c.name)}${c.company ? '・' + esc(c.company) : ''}</div></div>
           <button class="btn sm" data-done="${c.id}" title="完了にして活動履歴に記録">${icon('check')}完了</button>
           <button class="btn sm ghost" data-later="${c.id}" title="1週間後に延期">+7日</button></li>`;
         }).join('')}</ul>` : `<div class="muted small">直近のフォロー予定はありません。連絡先の詳細画面で「次回アクション」を設定できます。</div>`}
       </section>
-      <section class="panel"><h2>最近登録した名刺<span class="sp"></span><a class="btn sm ghost" href="#/contacts">すべて見る</a></h2>
-        ${recent.length ? `<div class="recent">${recent.map(c => `<a href="#/contact/${c.id}"><div class="im">${c.thumb ? `<img src="${c.thumb}" alt="">` : esc(initials(c))}</div><div class="n">${esc(c.name || '(氏名未入力)')}</div><div class="c">${esc(c.company || '')}</div></a>`).join('')}</div>` : `<div class="muted small">まだ名刺がありません。</div>`}
+      <section class="panel"><h2>最近登録した名刺<span class="sp"></span><a class="btn sm ghost" href="#contacts">すべて見る</a></h2>
+        ${recent.length ? `<div class="recent">${recent.map(c => `<a href="#contact-${c.id}"><div class="im">${c.thumb ? `<img src="${c.thumb}" alt="">` : esc(initials(c))}</div><div class="n">${esc(c.name || '(氏名未入力)')}</div><div class="c">${esc(c.company || '')}</div></a>`).join('')}</div>` : `<div class="muted small">まだ名刺がありません。</div>`}
       </section>
     </div>
     <div class="stack">
-      <section class="panel"><h2>商談パイプライン<span class="sp"></span><a class="btn sm ghost" href="#/deals">開く</a></h2>
+      <section class="panel"><h2>商談パイプライン<span class="sp"></span><a class="btn sm ghost" href="#deals">開く</a></h2>
         ${S.deals.length ? `<div class="pipe">${byStage.map(s => `<div class="r ${s.k}"><span>${s.n} <span class="muted small">${s.cnt}</span></span><div class="bar"><i style="width:${Math.max(s.amt ? 3 : 0, s.amt / maxAmt * 100)}%"></i></div><span class="amt">${yenShort(s.amt)}</span></div>`).join('')}</div>` : `<div class="muted small">商談はまだありません。連絡先から「商談を追加」できます。</div>`}
       </section>
-      ${stale.length ? `<section class="panel"><h2>しばらく連絡していない相手<span class="sp"></span><small>60日以上</small></h2><ul class="fl">${stale.map(c => `<li><div class="t"><a href="#/contact/${c.id}">${esc(c.name)}</a><div class="s">${esc(c.company || '')}・最終接触 ${c.lastContactAt ? fmtDate(c.lastContactAt) : 'なし'}</div></div><span class="badge b-${c.stage}">${stageName(CONTACT_STAGES, c.stage)}</span></li>`).join('')}</ul></section>` : ''}
+      ${stale.length ? `<section class="panel"><h2>しばらく連絡していない相手<span class="sp"></span><small>60日以上</small></h2><ul class="fl">${stale.map(c => `<li><div class="t"><a href="#contact-${c.id}">${esc(c.name)}</a><div class="s">${esc(c.company || '')}・最終接触 ${c.lastContactAt ? fmtDate(c.lastContactAt) : 'なし'}</div></div><span class="badge b-${c.stage}">${stageName(CONTACT_STAGES, c.stage)}</span></li>`).join('')}</ul></section>` : ''}
       <section class="panel"><h2>最近の活動</h2>
-        ${acts.length ? `<ul class="fl">${acts.map(a => { const c = contactOf(a.contactId); return `<li><span class="date">${shortDate(a.date)}</span><div class="t"><a href="#/contact/${a.contactId}">${esc(a.title || stageName(ACT_TYPES, a.type))}</a><div class="s">${esc(stageName(ACT_TYPES, a.type))}・${esc(c?.name || '')}</div></div></li>`; }).join('')}</ul>` : `<div class="muted small">活動履歴はまだありません。</div>`}
+        ${acts.length ? `<ul class="fl">${acts.map(a => { const c = contactOf(a.contactId); return `<li><span class="date">${shortDate(a.date)}</span><div class="t"><a href="#contact-${a.contactId}">${esc(a.title || stageName(ACT_TYPES, a.type))}</a><div class="s">${esc(stageName(ACT_TYPES, a.type))}・${esc(c?.name || '')}</div></div></li>`; }).join('')}</ul>` : `<div class="muted small">活動履歴はまだありません。</div>`}
       </section>
     </div>
   </div>`;
-  $('#sample')?.addEventListener('click', loadSample);
+  $('#sample')?.addEventListener('click', () => loadSample());
+  bindNotice();
   $$('[data-done]').forEach(b => b.onclick = async () => {
     const c = contactOf(b.dataset.done); const text = c.nextAction.text || 'フォローアップ';
     c.nextAction = null; await saveContact(c);
@@ -547,7 +591,8 @@ function renderDashboard() {
 function renderContacts() {
   const tags = allTags(); const f = ui.c; ui.sel.clear();
   view.innerHTML = `
-  <div class="page-head"><h1>連絡先</h1><div class="seg"><a class="on" href="#/contacts">人</a><a href="#/companies">会社</a></div><span class="sp"></span><a class="btn primary" href="#/scan">${icon('camera')}名刺を登録</a></div>
+  <div class="page-head"><h1>連絡先</h1><div class="seg"><a class="on" href="#contacts">人</a><a href="#companies">会社</a></div><span class="sp"></span><a class="btn primary" href="#scan">${icon('camera')}名刺を登録</a></div>
+  ${noticeHtml()}
   <div class="toolbar">
     <input class="input search" id="q" type="search" placeholder="名前・会社・メール・タグ・メモで検索" value="${esc(f.q)}" aria-label="検索">
     <select class="input" id="fStage" aria-label="ステージ"><option value="">全ステージ</option>${CONTACT_STAGES.map(([k, n]) => `<option value="${k}" ${f.stage === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -564,6 +609,7 @@ function renderContacts() {
   $('#fTag').onchange = e => { f.tag = e.target.value; draw(); };
   $('#sort').onchange = e => { f.sort = e.target.value; draw(); };
   $$('[data-bulk]').forEach(b => b.onclick = () => bulkAction(b.dataset.bulk));
+  bindNotice();
   draw();
 }
 function filteredContacts() {
@@ -581,16 +627,17 @@ function filteredContacts() {
   return list.sort(cmp);
 }
 function drawContactList() {
+  if (!$('#list')) return; // 画面遷移後に遅れて呼ばれた場合
   const list = filteredContacts(); const t = today();
   $('#list').innerHTML = list.length ? `<div class="count">${list.length}件</div><ul class="rows">${list.map(c => `
     <li><label class="chk"><input type="checkbox" data-sel="${c.id}" ${ui.sel.has(c.id) ? 'checked' : ''} aria-label="${esc(c.name)}を選択"></label>
-      <a class="main" href="#/contact/${c.id}">${c.thumb ? `<img class="thumb" src="${c.thumb}" alt="">` : `<span class="thumb">${esc(initials(c))}</span>`}
+      <a class="main" href="#contact-${c.id}">${c.thumb ? `<img class="thumb" src="${c.thumb}" alt="">` : `<span class="thumb">${esc(initials(c))}</span>`}
         <div class="txt"><div><span class="nm">${esc(c.name || '(氏名未入力)')}</span> ${c.starred ? '<span style="color:#e3a008">★</span>' : ''}</div>
         <div class="sub">${esc([c.company, c.department, c.title].filter(Boolean).join('・') || '—')}</div></div></a>
       <div class="meta"><span class="badge b-${c.stage || 'new'}">${stageName(CONTACT_STAGES, c.stage)}</span>
         ${c.nextAction?.date ? `<span class="${c.nextAction.date < t ? '' : 'muted'}" style="${c.nextAction.date < t ? 'color:var(--accent);font-weight:700' : ''}">次回 ${shortDate(c.nextAction.date)}</span>` : ''}
         ${(c.tags || []).length ? `<span class="tags">${c.tags.slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</span>` : ''}</div></li>`).join('')}</ul>`
-    : `<div class="panel empty">${S.contacts.length ? '条件に一致する連絡先がありません。' : `まだ連絡先がありません。<br><a class="btn primary" href="#/scan">${icon('camera')}名刺を登録</a>`}</div>`;
+    : `<div class="panel empty">${S.contacts.length ? '条件に一致する連絡先がありません。' : `まだ連絡先がありません。<br><a class="btn primary" href="#scan">${icon('camera')}名刺を登録</a>`}</div>`;
   $$('[data-sel]').forEach(cb => cb.onchange = () => { cb.checked ? ui.sel.add(cb.dataset.sel) : ui.sel.delete(cb.dataset.sel); syncBulk(); });
   syncBulk();
 }
@@ -616,7 +663,7 @@ async function bulkAction(kind) {
 /* ================= CONTACT DETAIL ================= */
 async function renderContact(id) {
   const c = contactOf(id);
-  if (!c) { view.innerHTML = `<div class="panel empty">連絡先が見つかりません。<br><a class="btn" href="#/contacts">連絡先一覧へ</a></div>`; return; }
+  if (!c) { view.innerHTML = `<div class="panel empty">連絡先が見つかりません。<br><a class="btn" href="#contacts">連絡先一覧へ</a></div>`; return; }
   const t = today();
   const acts = S.activities.filter(a => a.contactId === id).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const deals = S.deals.filter(d => d.contactId === id);
@@ -625,8 +672,9 @@ async function renderContact(id) {
   const naCls = na?.date ? (na.date < t ? 'overdue' : daysBetween(t, na.date) <= 2 ? 'soon' : '') : '';
   const link = (k, v) => {
     if (!v) return '';
-    if (k === 'email') return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
-    if (['phone', 'mobile'].includes(k)) return `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>`;
+    const copy = `<button type="button" class="btn sm ghost copy" data-copy="${esc(v)}" aria-label="コピー">コピー</button>`;
+    if (k === 'email') return `<a href="mailto:${esc(v)}">${esc(v)}</a>${copy}`;
+    if (['phone', 'mobile', 'fax'].includes(k)) return `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>${copy}`;
     if (k === 'url') return `<a href="${esc(/^https?:/i.test(v) ? v : 'https://' + v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
     if (k === 'address') return `${esc(v)} <a class="small" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}" target="_blank" rel="noopener">地図</a>`;
     return esc(v);
@@ -634,16 +682,16 @@ async function renderContact(id) {
   const info = [['email', 'メール'], ['phone', '電話'], ['mobile', '携帯'], ['fax', 'FAX'], ['zip', '郵便番号'], ['address', '住所'], ['url', 'Web']].filter(([k]) => c[k]);
 
   view.innerHTML = `
-  <a class="back" href="#/contacts">${icon('back')}連絡先</a>
+  <a class="back" href="#contacts">${icon('back')}連絡先</a>
   <div class="hero" style="margin-bottom:18px">
     <div style="flex:1;min-width:220px">
       ${c.nameKana ? `<div class="kana">${esc(c.nameKana)}</div>` : ''}
       <h1>${esc(c.name || '(氏名未入力)')} <button class="star ${c.starred ? 'on' : ''}" id="star" aria-label="お気に入り" title="お気に入り">${c.starred ? '★' : '☆'}</button></h1>
-      <div class="org">${c.company ? `<a href="#/company/${encodeURIComponent(c.company)}">${esc(c.company)}</a>` : ''} ${esc([c.department, c.title].filter(Boolean).join(' ／ '))}</div>
+      <div class="org">${c.company ? `<a href="#company-${coKey(c.company)}">${esc(c.company)}</a>` : ''} ${esc([c.department, c.title].filter(Boolean).join(' ／ '))}</div>
     </div>
     <div class="row-flex">
       <select class="input" id="stage" style="width:auto" aria-label="ステージ">${CONTACT_STAGES.map(([k, n]) => `<option value="${k}" ${c.stage === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <a class="btn" href="#/edit/${c.id}">${icon('edit')}編集</a>
+      <a class="btn" href="#edit-${c.id}">${icon('edit')}編集</a>
       <button class="btn" id="vcf" title="スマホの連絡先に追加できる形式で保存">${icon('down')}vCard</button>
       <button class="btn ghost danger" id="del" aria-label="削除">${icon('trash')}</button>
     </div>
@@ -681,7 +729,7 @@ async function renderContact(id) {
     </div>
     <div class="stack">
       <section class="panel"><h2>名刺</h2>
-        ${c.images?.front || c.images?.back ? `<div class="cards-img">${['front', 'back'].filter(k => c.images?.[k]).map(k => `<img data-img="${c.images[k]}" alt="名刺${k === 'front' ? '表' : '裏'}">`).join('')}</div>` : `<div class="muted small">画像なし　<a href="#/edit/${c.id}">画像を追加</a></div>`}
+        ${c.images?.front || c.images?.back ? `<div class="cards-img">${['front', 'back'].filter(k => c.images?.[k]).map(k => `<img data-img="${c.images[k]}" alt="名刺${k === 'front' ? '表' : '裏'}">`).join('')}</div>` : `<div class="muted small">画像なし　<a href="#edit-${c.id}">画像を追加</a></div>`}
         <dl class="dl" style="margin-top:14px">
           ${info.map(([k, l]) => `<dt>${l}</dt><dd>${link(k, c[k])}</dd>`).join('') || '<dt></dt><dd class="muted">連絡先情報なし</dd>'}
         </dl>
@@ -697,17 +745,21 @@ async function renderContact(id) {
         </dl>
         ${c.memo ? `<hr class="sep"><div class="small" style="white-space:pre-wrap">${esc(c.memo)}</div>` : ''}
       </section>
-      ${colleagues.length ? `<section class="panel"><h2>同じ会社の人<span class="sp"></span><small>${colleagues.length}名</small></h2><ul class="fl">${colleagues.slice(0, 8).map(x => `<li><div class="t"><a href="#/contact/${x.id}">${esc(x.name)}</a><div class="s">${esc([x.department, x.title].filter(Boolean).join('・'))}</div></div></li>`).join('')}</ul></section>` : ''}
+      ${colleagues.length ? `<section class="panel"><h2>同じ会社の人<span class="sp"></span><small>${colleagues.length}名</small></h2><ul class="fl">${colleagues.slice(0, 8).map(x => `<li><div class="t"><a href="#contact-${x.id}">${esc(x.name)}</a><div class="s">${esc([x.department, x.title].filter(Boolean).join('・'))}</div></div></li>`).join('')}</ul></section>` : ''}
     </div>
   </div>`;
 
   for (const im of $$('[data-img]')) {
     dbGet('images', im.dataset.img).then(r => { if (!r?.blob) return; const u = URL.createObjectURL(r.blob); ui.urls.push(u); im.src = u; im.onclick = () => showImage(u); });
   }
+  $$('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast('コピーしました'); }
+    catch { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('選択しました。長押し／Ctrl+Cでコピーしてください'); }
+  });
   $('#star').onclick = async () => { c.starred = !c.starred; await saveContact(c); renderContact(id); };
   $('#stage').onchange = async e => { c.stage = e.target.value; await saveContact(c); toast(`ステージを「${stageName(CONTACT_STAGES, c.stage)}」に変更しました`); };
   $('#vcf').onclick = () => download(`${c.name || 'contact'}.vcf`, toVCard([c]), 'text/vcard');
-  $('#del').onclick = async () => { if (await confirmBox(`${c.name || 'この連絡先'} を削除しますか？`, '削除する', true)) { await deleteContact(id); toast('削除しました'); go('#/contacts'); } };
+  $('#del').onclick = async () => { if (await confirmBox(`${c.name || 'この連絡先'} を削除しますか？`, '削除する', true)) { await deleteContact(id); toast('削除しました'); go('#contacts'); } };
   const naForm = $('#naForm');
   naForm.onsubmit = async e => { e.preventDefault(); const fd = new FormData(naForm); c.nextAction = { date: fd.get('date'), text: fd.get('text').trim() }; await saveContact(c); toast('次回アクションを設定しました'); renderContact(id); };
   $$('[data-q]', naForm).forEach(b => b.onclick = () => { naForm.date.value = addDays(t, +b.dataset.q); });
@@ -735,10 +787,10 @@ async function renderScan(editId) {
   if (editId && !editing) { view.innerHTML = `<div class="panel empty">連絡先が見つかりません。</div>`; return; }
   const st = { front: null, back: null, raw: '', busy: false };
   const base = editing ? { ...editing } : { stage: 'new', metAt: today(), metPlace: LS.get('lastPlace', ''), owner: LS.get('owner', '') };
-  const hasKey = !!LS.get('apiKey', '');
+  const ai = aiMode();
 
   view.innerHTML = `
-  ${editing ? `<a class="back" href="#/contact/${editing.id}">${icon('back')}${esc(editing.name)}</a>` : ''}
+  ${editing ? `<a class="back" href="#contact-${editing.id}">${icon('back')}${esc(editing.name)}</a>` : ''}
   <div class="page-head"><h1>${editing ? '連絡先を編集' : '名刺を登録'}</h1></div>
   <div class="grid g2" style="align-items:start">
     <section class="panel stack">
@@ -746,13 +798,13 @@ async function renderScan(editId) {
       <div class="slots">${['front', 'back'].map(k => `<div class="slot" data-slot="${k}"></div>`).join('')}</div>
       <div>
         <div class="readbtns">
-          <button class="btn primary" id="readAI" ${hasKey ? '' : 'disabled'}>${icon('sparkle')}AIで読み取り<small>${hasKey ? '高精度・画像をClaude APIへ送信' : '設定でAPIキーを登録すると使えます'}</small></button>
+          <button class="btn primary" id="readAI" ${ai === 'claude' || ai === 'key' ? '' : 'disabled'}>${icon('sparkle')}AIで読み取り<small id="aiNote">${aiNote(ai)}</small></button>
           <button class="btn dark" id="readOCR">${icon('scan')}端末内OCRで読み取り<small>無料・画像は外部送信なし</small></button>
         </div>
         <div id="ocrStatus" class="small muted" style="margin-top:8px" hidden><span id="ocrMsg"></span><div class="progress"><i id="ocrBar"></i></div></div>
       </div>
       <details class="raw" id="rawBox" hidden><summary>読み取った生テキスト</summary><pre id="rawText"></pre></details>
-      ${hasKey ? '' : `<div class="alert info small">端末内OCRは日本語名刺で誤読が出やすいため、読み取り後に右のフォームで確認・修正してください。精度を上げたい場合は <a href="#/settings">設定</a> で Claude APIキーを登録すると「AIで読み取り」が使えます。</div>`}
+      <div class="alert info small" id="aiHint" ${ai === 'claude' || ai === 'key' ? 'hidden' : ''}>端末内OCRは日本語名刺で誤読が出やすいため、読み取り後に右のフォームで確認・修正してください。${IN_ARTIFACT ? '' : '精度を上げたい場合は <a href="#data">設定・データ</a> で Claude APIキーを登録すると「AIで読み取り」が使えます。'}</div>
     </section>
     <form class="panel" id="cform" autocomplete="off" novalidate>
       <h2>${icon('edit')}名刺の情報</h2>
@@ -834,7 +886,7 @@ async function renderScan(editId) {
     return n;
   };
   const needImage = () => { if (!st.front && !st.back) { toast('先に名刺画像を撮影・選択してください', true); return false; } return true; };
-  const setBusy = b => { st.busy = b; $('#readAI').disabled = b || !hasKey; $('#readOCR').disabled = b; };
+  const setBusy = b => { st.busy = b; $('#readAI').disabled = b || !['claude', 'key'].includes(aiMode()); $('#readOCR').disabled = b; };
   $('#readOCR').onclick = async () => {
     if (!needImage() || st.busy) return; setBusy(true);
     try {
@@ -851,6 +903,7 @@ async function renderScan(editId) {
   };
   $('#readAI').onclick = async () => {
     if (!needImage() || st.busy) return; setBusy(true); status('AIが名刺を読み取り中…', .35);
+    if (!['claude', 'key'].includes(aiMode())) { setBusy(false); status(''); return; }
     const timer = setInterval(() => { const b = $('#ocrBar'); if (b) b.style.width = Math.min(92, parseFloat(b.style.width) + 4) + '%'; }, 500);
     try {
       const fields = await aiReadCard(['front', 'back'].filter(k => st[k]).map(k => st[k]));
@@ -863,8 +916,9 @@ async function renderScan(editId) {
   // ---- duplicate check ----
   let dupChoice = null;
   const checkDup = () => {
+    if (!form.isConnected) return null;
     const d = findDuplicate({ name: form.name.value, email: form.email.value, company: form.company.value }, editing?.id);
-    $('#dupBox').innerHTML = d ? `<div class="alert" style="margin-bottom:12px">似た連絡先が登録済みです: <a href="#/contact/${d.id}">${esc(d.name)}${d.company ? '（' + esc(d.company) + '）' : ''}</a></div>` : '';
+    $('#dupBox').innerHTML = d ? `<div class="alert" style="margin-bottom:12px">似た連絡先が登録済みです: <a href="#contact-${d.id}">${esc(d.name)}${d.company ? '（' + esc(d.company) + '）' : ''}</a></div>` : '';
     return d;
   };
   form.addEventListener('input', debounce(e => { if (['name', 'email', 'company'].includes(e.target.name)) checkDup(); }, 300));
@@ -913,13 +967,21 @@ async function renderScan(editId) {
       if (fd.owner.trim()) LS.set('owner', fd.owner.trim());
     }
     toast(editing ? '保存しました' : merging ? '既存の連絡先に統合しました' : '登録しました');
-    if (next) { renderScan(); } else go('#/contact/' + c.id);
+    if (next) { renderScan(); } else go('#contact-' + c.id);
   };
   form.onsubmit = e => { e.preventDefault(); save(false); };
   $('#saveNext')?.addEventListener('click', () => save(true));
 }
 
 /* ---------- image helpers ---------- */
+function aiNote(ai) {
+  return { claude: 'Claudeが高精度に読み取り（画像をClaudeへ送信）', key: '高精度・画像をClaude APIへ送信', pending: '利用できるか確認中…' }[ai] || (IN_ARTIFACT ? 'この表示では利用できません' : '設定でAPIキーを登録すると使えます');
+}
+function refreshAIButton() {
+  const b = $('#readAI'); if (!b) return; const ai = aiMode();
+  b.disabled = !['claude', 'key'].includes(ai); $('#aiNote').textContent = aiNote(ai);
+  const h = $('#aiHint'); if (h) h.hidden = ['claude', 'key'].includes(ai);
+}
 function fileToImage(file) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file); const img = new Image();
@@ -957,12 +1019,20 @@ async function getWorker(onp) {
   if (!workerP) workerP = (async () => {
     onp('OCRエンジンを準備中…（初回のみ数MBをダウンロード）', .05);
     if (!window.Tesseract) await loadScript(TESSERACT_URL);
-    return Tesseract.createWorker(['jpn', 'eng'], 1, {
+    // 同じ場所に vendor/tesseract/ があればそれを使う（外部通信が制限された環境向け）
+    const base = new URL('vendor/tesseract/', location.href).href;
+    const local = await fetch(base + 'worker.min.js', { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+    // 同梱版の worker.min.js は、辞書（*.traineddata.gz）を base64 テキスト版から読む小さな処理を先頭に含む
+    const paths = local ? { workerPath: base + 'worker.min.js', corePath: base + 'core', langPath: base + 'lang', workerBlobURL: false } : {};
+    const init = Tesseract.createWorker(['jpn', 'eng'], 1, {
+      ...paths,
       logger: m => {
         const map = { 'loading tesseract core': 'OCRエンジン読み込み中', 'loading language traineddata': '日本語辞書を読み込み中', 'initializing api': '初期化中', 'recognizing text': '文字を認識中' };
         if (map[m.status]) ocrProgress?.(`${map[m.status]}… ${Math.round((m.progress || 0) * 100)}%`, m.status === 'recognizing text' ? .3 + m.progress * .7 : (m.progress || 0) * .3);
       },
+      errorHandler: e => console.warn('tesseract', e),
     });
+    return Promise.race([init, new Promise((_, rej) => setTimeout(() => rej(new Error('OCRエンジンを起動できませんでした（この環境では端末内OCRが使えない可能性があります）')), 90000))]);
   })().catch(e => { workerP = null; throw e; });
   return workerP;
 }
@@ -1099,7 +1169,42 @@ const CARD_SCHEMA = {
   required: ['name', 'nameKana', 'company', 'department', 'title', 'email', 'phone', 'mobile', 'fax', 'zip', 'address', 'url', 'other'],
 };
 let sdkP = null;
+const AI_INSTRUCTIONS = 'あなたは日本のビジネス名刺のデータ入力担当です。画像に書かれている情報だけを各項目に書き起こし、読み取れない・記載のない項目は空文字にしてください。推測で補完しないこと。電話番号は記載どおりの区切りで、メールアドレスは小文字。表と裏がある場合は統合し、同じ情報が日英両方あれば日本語を優先して、英語表記の氏名は nameKana に入れてください。';
 async function aiReadCard(slots) {
+  if (aiMode() === 'claude') return aiReadCardSample(slots);
+  return aiReadCardKey(slots);
+}
+async function aiReadCardSample(slots) {
+  const { fn, lim } = aiSample;
+  const use = slots.slice(0, Math.max(1, lim.images.maxCount || 1));
+  const blobs = [];
+  for (const s of use) {
+    let max = 1568, b;
+    do { b = await canvasBlob(drawScaled(s.img, max, s.rot), .86); max = Math.round(max * .8); } while (lim.images.maxInputBytes && b.size > lim.images.maxInputBytes && max > 400);
+    blobs.push(b);
+  }
+  const keys = Object.entries(CARD_SCHEMA.properties).map(([k, v]) => `- ${k}: ${v.description || { department: '部署', email: 'メールアドレス', fax: 'FAX番号', url: 'WebサイトURL' }[k] || k}`).join('\n');
+  const prompt = `${AI_INSTRUCTIONS}\n\n添付画像は${use.length > 1 ? '名刺の表面と裏面（この順）' : '名刺1枚'}です。次のキーをすべて持つJSONオブジェクトだけを返してください。値はすべて文字列で、該当がなければ空文字です。\n${keys}`;
+  let r;
+  try { r = await fn.json(prompt, { images: blobs, modelTier: 'default', cache: false }); }
+  catch (e) {
+    const msg = {
+      not_granted: 'Claudeへの送信が許可されていません。ページの「権限」から許可するか、端末内OCRをお使いください',
+      rate_limited: 'Claudeの利用上限に達しました。しばらく待ってからお試しください',
+      refused: 'Claudeがこの画像の読み取りを行えませんでした。端末内OCRか手入力をお試しください',
+      image_rejected: '画像を送信できませんでした。撮り直してお試しください',
+      invalid_json: '読み取り結果を解析できませんでした。もう一度お試しください',
+      sampling_disabled: 'この組織ではClaudeの呼び出しが無効です。端末内OCRをお使いください',
+      session_expired: 'ログインの有効期限が切れました。ページを開き直してください',
+      cancelled: '読み取りを中止しました',
+    }[e?.code] || `AI読み取りに失敗しました（${e?.code || 'error'}）`;
+    throw new Error(msg);
+  }
+  const out = {};
+  for (const k of CARD_SCHEMA.required) out[k] = typeof r?.[k] === 'string' ? r[k] : r?.[k] == null ? '' : String(r[k]);
+  return out;
+}
+async function aiReadCardKey(slots) {
   const apiKey = LS.get('apiKey', ''); if (!apiKey) throw new Error('設定画面で Claude APIキーを登録してください');
   const mod = await (sdkP ||= import(ANTHROPIC_SDK_URL).catch(e => { sdkP = null; throw new Error('AI読み取り用ライブラリを読み込めませんでした（ネットワークを確認してください）'); }));
   const Anthropic = mod.default || mod.Anthropic;
@@ -1114,7 +1219,7 @@ async function aiReadCard(slots) {
   content.push({ type: 'text', text: 'この名刺の内容を各項目に書き起こしてください。' });
   const params = {
     model, max_tokens: 16000,
-    system: 'あなたは日本のビジネス名刺のデータ入力担当です。画像に書かれている情報だけを各項目に書き起こし、読み取れない・記載のない項目は空文字にしてください。推測で補完しないこと。電話番号は記載どおりの区切りで、メールアドレスは小文字。表と裏がある場合は統合し、同じ情報が日英両方あれば日本語を優先して、英語表記の氏名は nameKana に入れてください。',
+    system: AI_INSTRUCTIONS,
     messages: [{ role: 'user', content }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema: CARD_SCHEMA } },
   };
@@ -1158,15 +1263,16 @@ function companyGroups() {
 function renderCompanies() {
   let q = '', sort = 'people';
   view.innerHTML = `
-  <div class="page-head"><h1>会社</h1><div class="seg"><a href="#/contacts">人</a><a class="on" href="#/companies">会社</a></div><span class="sp"></span></div>
+  <div class="page-head"><h1>会社</h1><div class="seg"><a href="#contacts">人</a><a class="on" href="#companies">会社</a></div><span class="sp"></span></div>
   <div class="toolbar"><input class="input search" id="q" type="search" placeholder="会社名で検索" aria-label="検索">
     <select class="input" id="sort" aria-label="並び順"><option value="people">人数が多い順</option><option value="open">商談額が大きい順</option><option value="last">最終接触が新しい順</option><option value="name">会社名順</option></select></div>
   <div id="list"></div>`;
   const draw = () => {
+    if (!$('#list')) return;
     let gs = companyGroups(); const qq = q.normalize('NFKC').toLowerCase();
     if (qq) gs = gs.filter(g => g.name.normalize('NFKC').toLowerCase().includes(qq));
     gs.sort({ people: (a, b) => b.people.length - a.people.length, open: (a, b) => b.open - a.open, last: (a, b) => b.last.localeCompare(a.last), name: (a, b) => a.name.localeCompare(b.name, 'ja') }[sort]);
-    $('#list').innerHTML = gs.length ? `<div class="count">${gs.length}社</div><div class="co-grid">${gs.map(g => `<a class="panel co" href="#/company/${encodeURIComponent(g.name)}">
+    $('#list').innerHTML = gs.length ? `<div class="count">${gs.length}社</div><div class="co-grid">${gs.map(g => `<a class="panel co" href="#company-${coKey(g.name)}">
       <div class="row-flex"><span class="n">${esc(g.name)}</span>${g.customer ? '<span class="badge b-customer">取引あり</span>' : ''}</div>
       <div class="m"><span>${g.people.length}名</span>${g.open ? `<span>商談中 ${yenShort(g.open)}</span>` : ''}${g.won ? `<span>受注 ${yenShort(g.won)}</span>` : ''}${g.last ? `<span>最終接触 ${shortDate(g.last)}</span>` : ''}</div>
       <div class="p">${esc(g.people.map(p => p.name).filter(Boolean).join('、'))}</div></a>`).join('')}</div>`
@@ -1176,14 +1282,14 @@ function renderCompanies() {
   $('#sort').onchange = e => { sort = e.target.value; draw(); };
   draw();
 }
-function renderCompany(name) {
-  const g = companyGroups().find(x => normCo(x.name) === normCo(name));
-  if (!g) { view.innerHTML = `<div class="panel empty">会社が見つかりません。<br><a class="btn" href="#/companies">会社一覧へ</a></div>`; return; }
+function renderCompany(key) {
+  const g = companyGroups().find(x => coKey(x.name) === key);
+  if (!g) { view.innerHTML = `<div class="panel empty">会社が見つかりません。<br><a class="btn" href="#companies">会社一覧へ</a></div>`; return; }
   const ids = new Set(g.people.map(p => p.id));
   const acts = S.activities.filter(a => ids.has(a.contactId)).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)).slice(0, 30);
   const addr = g.people.find(p => p.address)?.address, url = g.people.find(p => p.url)?.url;
   view.innerHTML = `
-  <a class="back" href="#/companies">${icon('back')}会社</a>
+  <a class="back" href="#companies">${icon('back')}会社</a>
   <div class="page-head"><h1>${esc(g.name)}</h1><span class="sp"></span><button class="btn" id="addDeal">${icon('plus')}商談を追加</button></div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="panel kpi"><div class="l">名刺</div><div class="v">${g.people.length}<small>名</small></div></div>
@@ -1193,7 +1299,7 @@ function renderCompany(name) {
   </div>
   <div class="side-layout">
     <div class="stack">
-      <section class="panel"><h2>この会社の人</h2><ul class="rows" style="border:0;box-shadow:none">${g.people.map(c => `<li><a class="main" href="#/contact/${c.id}">${c.thumb ? `<img class="thumb" src="${c.thumb}" alt="">` : `<span class="thumb">${esc(initials(c))}</span>`}<div class="txt"><div class="nm">${esc(c.name)}</div><div class="sub">${esc([c.department, c.title].filter(Boolean).join('・') || '—')}</div></div></a><div class="meta"><span class="badge b-${c.stage}">${stageName(CONTACT_STAGES, c.stage)}</span></div></li>`).join('')}</ul></section>
+      <section class="panel"><h2>この会社の人</h2><ul class="rows" style="border:0;box-shadow:none">${g.people.map(c => `<li><a class="main" href="#contact-${c.id}">${c.thumb ? `<img class="thumb" src="${c.thumb}" alt="">` : `<span class="thumb">${esc(initials(c))}</span>`}<div class="txt"><div class="nm">${esc(c.name)}</div><div class="sub">${esc([c.department, c.title].filter(Boolean).join('・') || '—')}</div></div></a><div class="meta"><span class="badge b-${c.stage}">${stageName(CONTACT_STAGES, c.stage)}</span></div></li>`).join('')}</ul></section>
       <section class="panel"><h2>活動履歴</h2>${acts.length ? `<ul class="tl">${acts.map(a => `<li><span class="dot ${a.type}"></span><div class="h"><b>${esc(a.title || stageName(ACT_TYPES, a.type))}</b><span class="muted">${fmtDate(a.date)}・${esc(contactOf(a.contactId)?.name || '')}</span></div>${a.body ? `<div class="body">${esc(a.body)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="muted small">記録なし</div>'}</section>
     </div>
     <div class="stack">
@@ -1201,8 +1307,8 @@ function renderCompany(name) {
       <section class="panel"><h2>商談</h2>${g.deals.length ? `<div class="deal-list">${g.deals.map(dealCard).join('')}</div>` : '<div class="muted small">商談なし</div>'}</section>
     </div>
   </div>`;
-  $('#addDeal').onclick = () => dealModal({ company: g.name, contactId: g.people[0]?.id || '' }, () => renderCompany(name));
-  $$('.deal-list [data-deal]').forEach(el => el.onclick = () => dealModal(S.deals.find(d => d.id === el.dataset.deal), () => renderCompany(name)));
+  $('#addDeal').onclick = () => dealModal({ company: g.name, contactId: g.people[0]?.id || '' }, () => renderCompany(key));
+  $$('.deal-list [data-deal]').forEach(el => el.onclick = () => dealModal(S.deals.find(d => d.id === el.dataset.deal), () => renderCompany(key)));
 }
 
 /* ================= DEALS ================= */
@@ -1273,7 +1379,7 @@ function dealModal(d0, after) {
       <label class="f"><span>会社名（連絡先未選択時）</span><input class="input" name="company" value="${esc(d.company)}"></label>
       <label class="f full"><span>メモ</span><textarea class="input" name="memo" rows="3">${esc(d.memo)}</textarea></label>
     </form>
-    <div class="acts">${isNew ? '' : '<button class="btn ghost danger" id="ddel" style="margin-right:auto">削除</button>'}${d.contactId && !isNew ? `<a class="btn ghost" href="#/contact/${d.contactId}">相手を開く</a>` : ''}<button class="btn" data-close>キャンセル</button><button class="btn primary" id="dsave">保存</button></div>`);
+    <div class="acts">${isNew ? '' : '<button class="btn ghost danger" id="ddel" style="margin-right:auto">削除</button>'}${d.contactId && !isNew ? `<a class="btn ghost" href="#contact-${d.contactId}">相手を開く</a>` : ''}<button class="btn" data-close>キャンセル</button><button class="btn primary" id="dsave">保存</button></div>`);
   const f = $('#df', m);
   $('#dsave', m).onclick = async () => {
     const v = Object.fromEntries(new FormData(f));
@@ -1300,17 +1406,20 @@ async function renderSettings() {
       <section class="panel"><h2>基本設定</h2>
         <div class="form-grid">
           <label class="f"><span>自分の名前（担当者の初期値）</span><input class="input" id="owner" value="${esc(LS.get('owner', ''))}"></label>
-          <label class="f"><span>表示テーマ</span><select class="input" id="theme"><option value="auto" ${theme === 'auto' ? 'selected' : ''}>端末に合わせる</option><option value="light" ${theme === 'light' ? 'selected' : ''}>ライト</option><option value="dark" ${theme === 'dark' ? 'selected' : ''}>ダーク</option></select></label>
+          <label class="f" ${IN_ARTIFACT ? 'hidden' : ''}><span>表示テーマ</span><select class="input" id="theme"><option value="auto" ${theme === 'auto' ? 'selected' : ''}>端末に合わせる</option><option value="light" ${theme === 'light' ? 'selected' : ''}>ライト</option><option value="dark" ${theme === 'dark' ? 'selected' : ''}>ダーク</option></select></label>
         </div>
       </section>
-      <section class="panel"><h2>${icon('sparkle')}AI読み取り（任意）</h2>
+      ${IN_ARTIFACT ? `<section class="panel"><h2>${icon('sparkle')}AI読み取り</h2>
+        <p class="small muted" style="margin-top:0">名刺登録画面の「AIで読み取り」は、あなたの Claude アカウントで名刺画像を読み取ります。APIキーは不要です。初回に Claude への送信を許可するか確認が表示されます。送信したくない場合は「端末内OCR」か手入力をお使いください。</p>
+        <div class="small">状態: <b>${aiSample ? '利用できます' : aiSample === undefined ? '確認中…' : 'この表示では利用できません（ログインしていない場合など）'}</b></div>
+      </section>` : `<section class="panel"><h2>${icon('sparkle')}AI読み取り（任意）</h2>
         <p class="small muted" style="margin-top:0">Claude APIキーを登録すると、名刺画像をAIで高精度に読み取れます。キーはこの端末のブラウザ内にのみ保存され、読み取り時は名刺画像が Anthropic のAPIへ直接送信されます。社内のAPI利用ルール・個人情報の取り扱い方針に沿ってご利用ください。</p>
         <div class="form-grid">
           <label class="f full"><span>Claude APIキー</span><input class="input" id="apiKey" type="password" value="${esc(key)}" placeholder="sk-ant-..." autocomplete="off" spellcheck="false"></label>
           <label class="f full"><span>モデル</span><select class="input" id="model">${AI_MODELS.map(([k, n]) => `<option value="${k}" ${LS.get('model', AI_MODELS[0][0]) === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         </div>
         <div class="row-flex" style="margin-top:12px"><span class="small muted">${key ? '✓ 登録済み' : '未登録'}</span><span class="sp"></span>${key ? '<button class="btn sm ghost danger" id="rmKey">キーを削除</button>' : ''}<button class="btn sm dark" id="saveKey">保存</button></div>
-      </section>
+      </section>`}
     </div>
     <div class="stack">
       <section class="panel"><h2>${icon('down')}エクスポート（バックアップ）</h2>
@@ -1327,14 +1436,14 @@ async function renderSettings() {
         ${est ? `<dt>使用量</dt><dd>${(est.usage / 1048576).toFixed(1)} MB${est.quota ? ` ／ 上限目安 ${(est.quota / 1073741824).toFixed(1)} GB` : ''}</dd>` : ''}
         <dt>永続化</dt><dd>${persisted ? '✓ 有効（自動削除されにくい状態）' : '未許可（ブラウザが容量不足時に削除する可能性あり）'}</dd></dl>
         <hr class="sep">
-        <div class="row-flex"><button class="btn" id="sample">サンプルデータを追加</button><span class="sp"></span><button class="btn ghost danger" id="wipe">${icon('trash')}全データを削除</button></div>
+        <div class="row-flex"><button class="btn" id="sample">サンプルデータを追加</button>${hasSample() ? '<button class="btn" id="rmSample">サンプルを削除</button>' : ''}<span class="sp"></span><button class="btn ghost danger" id="wipe">${icon('trash')}全データを削除</button></div>
       </section>
     </div>
   </div>`;
   $('#owner').onchange = e => { LS.set('owner', e.target.value.trim()); toast('保存しました'); };
   $('#theme').onchange = e => { LS.set('theme', e.target.value); applyTheme(); };
-  $('#saveKey').onclick = () => { LS.set('apiKey', $('#apiKey').value.trim()); LS.set('model', $('#model').value); toast('AI設定を保存しました'); renderSettings(); };
-  $('#model').onchange = e => LS.set('model', e.target.value);
+  if ($('#saveKey')) $('#saveKey').onclick = () => { LS.set('apiKey', $('#apiKey').value.trim()); LS.set('model', $('#model').value); toast('AI設定を保存しました'); renderSettings(); };
+  $('#model')?.addEventListener('change', e => LS.set('model', e.target.value));
   $('#rmKey')?.addEventListener('click', () => { LS.set('apiKey', ''); toast('APIキーを削除しました'); renderSettings(); });
   $('#exJson').onclick = () => exportJSON($('#withImg').checked);
   $('#exCsv').onclick = () => download(`名刺CRM_連絡先_${today()}.csv`, toCSV(S.contacts), 'text/csv');
@@ -1342,21 +1451,21 @@ async function renderSettings() {
   $('#imJson').onchange = async e => { const f = e.target.files[0]; if (f) { await importJSON(f); renderSettings(); } };
   $('#imCsv').onchange = async e => { const f = e.target.files[0]; if (f) { await importCSV(f); renderSettings(); } };
   $('#sample').onclick = async () => { await loadSample(); renderSettings(); };
+  $('#rmSample')?.addEventListener('click', removeSamples);
   $('#wipe').onclick = async () => {
     if (!await confirmBox('すべての連絡先・活動・商談・画像を削除します。元に戻せません。よろしいですか？', 'すべて削除', true)) return;
     for (const s of ['contacts', 'activities', 'deals', 'images']) await dbClear(s);
     await loadAll(); toast('全データを削除しました'); renderSettings();
   };
 }
-function applyTheme() { const t = LS.get('theme', 'auto'); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
+function applyTheme() { if (IN_ARTIFACT) return; const t = LS.get('theme', 'auto'); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
 
 /* ---------- import / export ---------- */
 const blobToDataURL = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
 async function exportJSON(withImg) {
   const out = { app: 'meishi-crm', version: 1, exportedAt: new Date().toISOString(), contacts: S.contacts, activities: S.activities, deals: S.deals, images: [] };
   if (withImg) for (const r of await dbAll('images')) if (r.blob) out.images.push({ id: r.id, dataUrl: await blobToDataURL(r.blob) });
-  download(`名刺CRM_バックアップ_${today()}.json`, JSON.stringify(out), 'application/json');
-  toast('バックアップを保存しました');
+  if (await download(`名刺CRM_バックアップ_${today()}.json`, JSON.stringify(out), 'application/json')) toast('バックアップを保存しました');
 }
 async function importJSON(file) {
   let data; try { data = JSON.parse(await file.text()); } catch { return toast('JSONを読み込めませんでした', true); }
@@ -1429,7 +1538,7 @@ function toVCard(cs) {
 }
 
 /* ---------- sample data（架空） ---------- */
-async function loadSample() {
+async function loadSample(silent) {
   const t = today();
   const P = [
     ['山田 太郎', 'ヤマダ タロウ', '株式会社みなと製作所', '営業本部 第一営業部', '部長', 'yamada@minato-ss.example.jp', '03-1234-5678', '090-1111-2222', '東京都港区芝浦1-2-3 シーサイドビル8F', '105-0023', 'nego', ['展示会2026', '製造業'], -20, 'DX展示会'],
@@ -1444,28 +1553,45 @@ async function loadSample() {
     if (findDuplicate({ name, email, company })) { ids.push(null); continue; }
     const c = { id: uid(), name, nameKana: kana, company, department: dept, title, email, phone, mobile, fax: '', zip, address, url: '', stage, tags, metAt: addDays(t, metOff), metPlace: place, owner: LS.get('owner', ''), memo: '', images: {}, thumb: '', createdAt: Date.now() + metOff * 864e5, sample: true };
     await saveContact(c); ids.push(c.id);
-    await saveActivity({ id: uid(), contactId: c.id, type: 'event', date: c.metAt, title: '名刺交換', body: place });
+    await saveActivity({ sample: true, id: uid(), contactId: c.id, type: 'event', date: c.metAt, title: '名刺交換', body: place });
   }
   const [y, s, su, ta, it, wa] = ids;
   if (y) {
-    await saveActivity({ id: uid(), contactId: y, type: 'meeting', date: addDays(t, -12), title: '初回打ち合わせ', body: '生産管理の属人化が課題。来月までに概算見積を希望。\n決裁は佐藤室長と合議。' });
-    await saveDeal({ id: uid(), contactId: y, title: '生産管理DX支援', amount: 3600000, stage: 'proposal', expectedClose: addDays(t, 25), memo: '' });
+    await saveActivity({ sample: true, id: uid(), contactId: y, type: 'meeting', date: addDays(t, -12), title: '初回打ち合わせ', body: '生産管理の属人化が課題。来月までに概算見積を希望。\n決裁は佐藤室長と合議。' });
+    await saveDeal({ sample: true, id: uid(), contactId: y, title: '生産管理DX支援', amount: 3600000, stage: 'proposal', expectedClose: addDays(t, 25), memo: '' });
     const c = contactOf(y); c.nextAction = { date: addDays(t, -1), text: '概算見積を送付' }; await saveContact(c);
   }
   if (s) { const c = contactOf(s); c.nextAction = { date: t, text: '事例資料を送る' }; await saveContact(c); }
-  if (su) { await saveDeal({ id: uid(), contactId: su, title: 'Webサイト保守（年間）', amount: 600000, stage: 'won', closedAt: addDays(t, -80), memo: '' }); await saveActivity({ id: uid(), contactId: su, type: 'call', date: addDays(t, -75), title: '契約後フォロー', body: '' }); }
-  if (ta) { await saveDeal({ id: uid(), contactId: ta, title: '倉庫業務の自動化相談', amount: 1500000, stage: 'lead', expectedClose: addDays(t, 60), memo: '' }); const c = contactOf(ta); c.nextAction = { date: addDays(t, 2), text: 'お礼メール＋日程調整' }; await saveContact(c); }
-  if (it) { await saveDeal({ id: uid(), contactId: it, title: '見積・請求の電子化', amount: 800000, stage: 'nego', expectedClose: addDays(t, 10), memo: '' }); await saveActivity({ id: uid(), contactId: it, type: 'visit', date: addDays(t, -70), title: '事務所訪問', body: '現場の紙運用をヒアリング' }); }
-  if (wa) { await saveDeal({ id: uid(), contactId: wa, title: '研修プログラム', amount: 450000, stage: 'meeting', expectedClose: addDays(t, 40), memo: '' }); await saveActivity({ id: uid(), contactId: wa, type: 'email', date: addDays(t, -30), title: '講演資料の送付', body: '' }); }
-  toast('サンプルデータを追加しました');
-  if (location.hash.startsWith('#/dashboard') || !location.hash) renderDashboard();
+  if (su) { await saveDeal({ sample: true, id: uid(), contactId: su, title: 'Webサイト保守（年間）', amount: 600000, stage: 'won', closedAt: addDays(t, -80), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: su, type: 'call', date: addDays(t, -75), title: '契約後フォロー', body: '' }); }
+  if (ta) { await saveDeal({ sample: true, id: uid(), contactId: ta, title: '倉庫業務の自動化相談', amount: 1500000, stage: 'lead', expectedClose: addDays(t, 60), memo: '' }); const c = contactOf(ta); c.nextAction = { date: addDays(t, 2), text: 'お礼メール＋日程調整' }; await saveContact(c); }
+  if (it) { await saveDeal({ sample: true, id: uid(), contactId: it, title: '見積・請求の電子化', amount: 800000, stage: 'nego', expectedClose: addDays(t, 10), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: it, type: 'visit', date: addDays(t, -70), title: '事務所訪問', body: '現場の紙運用をヒアリング' }); }
+  if (wa) { await saveDeal({ sample: true, id: uid(), contactId: wa, title: '研修プログラム', amount: 450000, stage: 'meeting', expectedClose: addDays(t, 40), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: wa, type: 'email', date: addDays(t, -30), title: '講演資料の送付', body: '' }); }
+  if (!silent) { toast('サンプルデータを追加しました'); if (['dashboard', 'contacts'].includes(ui.route)) route(); }
 }
+const hasSample = () => S.contacts.some(c => c.sample);
+async function removeSamples() {
+  for (const c of S.contacts.filter(c => c.sample)) await deleteContact(c.id);
+  for (const d of S.deals.filter(d => d.sample)) { await dbDel('deals', d.id); }
+  S.deals = S.deals.filter(d => !d.sample);
+  for (const a of S.activities.filter(a => a.sample)) await dbDel('activities', a.id);
+  S.activities = S.activities.filter(a => !a.sample);
+  toast('サンプルデータを削除しました'); route();
+}
+function noticeHtml() {
+  const parts = [];
+  if (ui.memOnly) parts.push(`<div class="alert err" style="margin-bottom:12px">このブラウザではデータを保存できません（プライベートモード等）。ページを閉じると内容は消えます。</div>`);
+  if (hasSample()) parts.push(`<div class="alert info row-flex" style="margin-bottom:16px"><span style="flex:1;min-width:200px">いま表示しているのは<b>架空のサンプルデータ</b>です。自分の名刺を登録する前に消せます。</span><button class="btn sm dark" data-rmsample>サンプルを消して始める</button></div>`);
+  return parts.join('');
+}
+function bindNotice() { $$('[data-rmsample]').forEach(b => b.onclick = removeSamples); }
 
 /* ---------- boot ---------- */
 applyTheme();
-try { await loadAll(); }
-catch (e) { view.innerHTML = `<div class="alert err">データベースを開けませんでした（プライベートブラウズでは保存できない場合があります）: ${esc(e.message)}</div>`; throw e; }
-if (!location.hash) history.replaceState(null, '', '#/dashboard');
+await loadAll();
+// 初回はサンプルを入れて「何ができるか」を見せる（バナーからワンタップで削除可）
+if (!S.contacts.length && !S.deals.length && !LS.get('seeded', false)) { LS.set('seeded', true); await loadSample(true); }
+if (IN_ARTIFACT) resolveAISample().then(() => { refreshAIButton(); if (ui.route === 'data') route(); });
+if (!location.hash) { try { history.replaceState(null, '', '#dashboard'); } catch { } }
 route();
 </script>
 </body>

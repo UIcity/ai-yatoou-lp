@@ -2,7 +2,7 @@
   "name": "名刺CRM",
   "short_name": "名刺CRM",
   "description": "名刺を撮って登録、そのまま顧客・商談管理まで。",
-  "start_url": "./#/dashboard",
+  "start_url": "./#dashboard",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0B0B0F",
