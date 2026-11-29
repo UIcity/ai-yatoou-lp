@@ -62,10 +62,10 @@ main{padding:28px 32px 80px;max-width:1240px;width:100%;margin:0 auto}
   .side{display:none}
   main{padding:16px 16px calc(92px + env(safe-area-inset-bottom))}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:20;left:0;right:0;bottom:0;background:var(--brand);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:#a9a9b4;text-decoration:none;padding:4px 0}
-  .tabbar a.active{color:#fff}
-  .tabbar a.cta span.dot{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#D7192A;color:#fff;margin-top:-18px;box-shadow:0 4px 14px rgba(215,25,42,.45)}
-  .tabbar a.cta svg.i{width:22px;height:22px}
+  .tabbar a,.tabbar label{display:flex;cursor:pointer;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:#a9a9b4;text-decoration:none;padding:4px 0}
+  .tabbar a.active,.tabbar label.active{color:#fff}
+  .tabbar .cta span.dot{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#D7192A;color:#fff;margin-top:-18px;box-shadow:0 4px 14px rgba(215,25,42,.45)}
+  .tabbar .cta svg.i{width:22px;height:22px}
 }
 
 /* common */
@@ -260,6 +260,87 @@ details.raw pre{white-space:pre-wrap;font-size:12.5px;background:var(--surface2)
 .co .m{font-size:12.5px;color:var(--muted);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap}
 .co .p{font-size:12.5px;margin-top:8px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+
+/* home */
+.home-head{margin:0 0 14px}
+.home-head .date{font-size:13px;color:var(--muted);font-weight:600}
+.home-head h1{font-size:24px;margin:2px 0 0;line-height:1.35;text-wrap:balance}
+.finder{position:relative;margin:0 0 14px}
+.finder>svg.i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.input.big{font-size:16px;padding:13px 14px 13px 42px;border-radius:12px}
+.hres{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:15;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.14);max-height:60vh;overflow:auto}
+.hres a{display:flex;align-items:center;gap:12px;padding:10px 14px;text-decoration:none;border-top:1px solid var(--line)}
+.hres a:first-child{border-top:0}
+.hres a:hover,.hres a:focus{background:var(--surface2)}
+.hres .thumb{width:52px;height:32px;overflow:hidden;font-size:13px}
+.hres .thumb img{width:100%;height:100%;object-fit:cover}
+.hres .txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.hres .txt small,.hres .tel{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hres .none{padding:14px;font-size:13.5px;color:var(--muted)}
+.hres .none a{display:inline;padding:0;border:0;color:var(--info);font-weight:600}
+.quick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0 0 20px}
+.quick.one{grid-template-columns:minmax(0,1fr);max-width:420px;margin:18px auto 14px}
+.qbtn{display:flex;align-items:center;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);cursor:pointer;text-decoration:none;box-shadow:var(--shadow)}
+.qbtn:hover{border-color:var(--muted)}
+.qbtn svg.i{width:24px;height:24px}
+.qbtn span{display:flex;flex-direction:column;min-width:0}
+.qbtn b{font-size:15px;line-height:1.35}
+.qbtn small{font-size:12px;color:var(--muted)}
+.qbtn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.qbtn.main b{font-size:17px}
+.qbtn.main small{color:rgba(255,255,255,.88)}
+.qbtn.main svg.i{width:30px;height:30px}
+.qbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:700px){.quick{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.quick .qbtn.main{grid-column:1/-1;padding:20px 18px}.quick .qbtn:not(.main){flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px}}
+.home-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1080px){.home-grid{grid-template-columns:minmax(0,1fr)}}
+.cnt{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--accent);color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+.cnt.zero{background:var(--surface2);color:var(--muted)}
+.todo{list-style:none;margin:0;padding:0}
+.todo li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.todo li:first-child{border-top:0}
+.todo .when{font-size:12px;font-weight:700;line-height:1.35;padding-top:2px;color:var(--muted);font-variant-numeric:tabular-nums}
+.todo li.late .when{color:var(--accent)}
+.todo li.today .when{color:var(--warn)}
+.todo .task{font-weight:700;line-height:1.4}
+.todo .who{display:block;font-size:13px;text-decoration:none;margin-top:1px}
+.todo .who span{color:var(--muted);margin-left:6px}
+.todo .ops{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.reach{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;text-decoration:none;cursor:pointer;color:var(--text);font-variant-numeric:tabular-nums}
+.chip:hover{border-color:var(--muted)}
+.chip svg.i{width:14px;height:14px}
+@media (max-width:560px){.todo li{grid-template-columns:44px minmax(0,1fr)}.todo .ops{grid-column:2;flex-direction:row}}
+.calm{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:10px;background:var(--ok-weak);color:var(--ok);font-size:13.5px;font-weight:500}
+details.later{margin-top:10px;border-top:1px dashed var(--line)}
+details.later summary,details.more summary{cursor:pointer;font-size:13px;color:var(--muted);padding:10px 0 4px;font-weight:500}
+details.more{margin-top:6px}
+.start ol{margin:0 0 16px;padding-left:1.4em;display:grid;gap:12px}
+.start li b{display:block}
+.start li span{font-size:13.5px;color:var(--muted)}
+/* scan */
+.slot.big{aspect-ratio:91/55;padding:16px}
+.slot .pick{display:flex;flex-direction:column;gap:12px;align-items:center}
+.slot .pick b{font-size:15px}
+.backthumb canvas{height:34px;width:auto;border-radius:4px;border:1px solid var(--line);display:block}
+.readst{font-size:13px;color:var(--text);font-weight:500}
+.follow{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--surface2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chipr{position:relative}
+.chipr input{position:absolute;opacity:0;pointer-events:none}
+.chipr span{display:inline-block;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:13px;cursor:pointer;font-weight:500}
+.chipr input:checked+span{background:var(--text);color:var(--surface);border-color:var(--text)}
+.chipr input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.savebar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+@media (max-width:860px){.savebar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--surface);padding:10px 0 4px;margin-bottom:-4px;z-index:5}.savebar .btn{flex:1}}
+.saved{text-align:center;max-width:620px;margin:0 auto;padding:32px 20px}
+.saved .ok{width:56px;height:56px;border-radius:50%;background:var(--ok-weak);color:var(--ok);display:grid;place-items:center;margin:0 auto 12px}
+.saved .ok svg.i{width:30px;height:30px;stroke-width:2.4}
+.saved h1{font-size:20px;margin:0 0 6px;text-wrap:balance}
+.saved p{margin:0}
+.saved .quick.one .qbtn{text-align:left}
+
 /* modal & toast */
 #modal[hidden]{display:none}
 #modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px}
@@ -280,9 +361,9 @@ details.raw pre{white-space:pre-wrap;font-size:12.5px;background:var(--surface2)
 <body>
 <div class="app">
   <aside class="side" aria-label="メインメニュー">
-    <a class="logo" href="#dashboard"><img src="icon.svg" alt="">名刺CRM</a>
+    <a class="logo" href="#home"><img src="icon.svg" alt="">名刺CRM</a>
     <a class="nav cta" href="#scan" data-nav="scan"><svg class="i"><use href="#i-camera"/></svg>名刺を登録</a>
-    <a class="nav" href="#dashboard" data-nav="dashboard"><svg class="i"><use href="#i-home"/></svg>ダッシュボード</a>
+    <a class="nav" href="#home" data-nav="home"><svg class="i"><use href="#i-home"/></svg>ホーム</a>
     <a class="nav" href="#contacts" data-nav="contacts"><svg class="i"><use href="#i-users"/></svg>連絡先</a>
     <a class="nav" href="#companies" data-nav="companies"><svg class="i"><use href="#i-building"/></svg>会社</a>
     <a class="nav" href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
@@ -292,9 +373,9 @@ details.raw pre{white-space:pre-wrap;font-size:12.5px;background:var(--surface2)
   <main id="view" tabindex="-1"></main>
 </div>
 <nav class="tabbar" aria-label="メインメニュー">
-  <a href="#dashboard" data-nav="dashboard"><svg class="i"><use href="#i-home"/></svg>ホーム</a>
+  <a href="#home" data-nav="home"><svg class="i"><use href="#i-home"/></svg>ホーム</a>
   <a href="#contacts" data-nav="contacts companies"><svg class="i"><use href="#i-users"/></svg>連絡先</a>
-  <a href="#scan" class="cta" data-nav="scan"><span class="dot"><svg class="i"><use href="#i-camera"/></svg></span>登録</a>
+  <label class="cta" data-nav="scan"><span class="dot"><svg class="i"><use href="#i-camera"/></svg></span>撮る<input type="file" accept="image/*" capture="environment" hidden data-quick></label>
   <a href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
   <a href="#data" data-nav="data"><svg class="i"><use href="#i-gear"/></svg>設定</a>
 </nav>
@@ -318,6 +399,9 @@ details.raw pre{white-space:pre-wrap;font-size:12.5px;background:var(--surface2)
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
 </svg>
 
 <script type="module">
@@ -503,7 +587,7 @@ function showImage(src) { openModal(`<img src="${src}" alt="名刺画像"><div c
 /* ---------- router ---------- */
 const view = $('#view');
 const routes = {
-  dashboard: renderDashboard, contacts: renderContacts, contact: renderContact, scan: () => renderScan(), edit: id => renderScan(id),
+  home: renderHome, dashboard: renderHome, contacts: renderContacts, contact: renderContact, scan: () => renderScan(), edit: id => renderScan(id),
   companies: renderCompanies, company: renderCompany, deals: renderDeals, data: renderSettings,
 };
 async function route() {
@@ -511,80 +595,135 @@ async function route() {
   closeModal();
   // ハッシュは「#名前」または「#名前-ID」（埋め込み先でも壊れないよう英数字とハイフンのみ）
   const h = location.hash.replace(/^#\/?/, ''); const di = h.indexOf('-');
-  const name = (di < 0 ? h : h.slice(0, di)) || 'dashboard'; const arg = di < 0 ? '' : h.slice(di + 1);
+  const name = (di < 0 ? h : h.slice(0, di)) || 'home'; const arg = di < 0 ? '' : h.slice(di + 1);
   ui.route = name;
-  const fn = routes[name] || renderDashboard;
-  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav.split(' ').includes(name === 'contact' ? 'contacts' : name === 'company' ? 'companies' : name === 'edit' ? 'scan' : name)));
+  const fn = routes[name] || renderHome;
+  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav.split(' ').includes(name === 'contact' ? 'contacts' : name === 'company' ? 'companies' : name === 'edit' ? 'scan' : name === 'dashboard' ? 'home' : name)));
   try { await fn(arg); } catch (e) { console.error(e); view.innerHTML = `<div class="alert err">表示中にエラーが発生しました: ${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+document.addEventListener('change', e => {
+  const i = e.target; if (!i.matches?.('input[data-quick]') || !i.files?.[0]) return;
+  ui.pendingFile = i.files[0]; i.value = ''; go('#scan');
+});
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
 
-/* ================= DASHBOARD ================= */
-function renderDashboard() {
-  const t = today(), month = t.slice(0, 7);
+/* ================= HOME（作業する人のための入口） =================
+   開く場面は3つ: ①名刺をもらった直後に撮る ②今日の連絡をこなして記録する ③相手をすぐ探す */
+const WD = '日月火水木金土';
+function reachChips(c) {
+  const tel = c.mobile || c.phone;
+  return `${tel ? `<a class="chip" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">${icon('phone')}${esc(tel)}</a>` : ''}${c.email ? `<button type="button" class="chip" data-copy="${esc(c.email)}">${icon('mail')}メールをコピー</button>` : ''}`;
+}
+function todoRow(c, t, kind) {
+  const d = c.nextAction?.date;
+  let when = '', cls = '';
+  if (kind === 'pending') { when = `交換<br>${shortDate(c.metAt || ymd(new Date(c.createdAt)))}`; }
+  else if (d < t) { when = `${daysBetween(d, t)}日<br>遅れ`; cls = 'late'; }
+  else if (d === t) { when = '今日'; cls = 'today'; }
+  else when = `${shortDate(d)}<br>（${WD[new Date(d + 'T00:00:00').getDay()]}）`;
+  const task = kind === 'pending' ? 'お礼・初回の連絡' : (c.nextAction?.text || 'フォロー');
+  return `<li class="${cls}"><div class="when">${when}</div>
+    <div class="what"><div class="task">${esc(task)}</div>
+      <a class="who" href="#contact-${c.id}">${esc(c.name || '(氏名未入力)')}<span>${esc([c.company, c.title].filter(Boolean).join('・'))}</span></a>
+      <div class="reach">${reachChips(c)}</div></div>
+    <div class="ops"><button class="btn sm dark" data-log="${c.id}">${icon('check')}記録</button>
+      ${kind === 'pending' ? `<button class="btn sm ghost" data-dismiss="${c.id}">不要</button>` : kind === 'due' ? `<button class="btn sm ghost" data-snooze="${c.id}">明日へ</button>` : ''}</div></li>`;
+}
+function renderHome() {
+  const t = today(), now = new Date();
   const cs = S.contacts;
-  const newThisMonth = cs.filter(c => (c.metAt || ymd(new Date(c.createdAt))).startsWith(month)).length;
-  const open = S.deals.filter(d => !['won', 'lost'].includes(d.stage));
-  const openAmt = open.reduce((s, d) => s + (+d.amount || 0), 0);
-  const weighted = open.reduce((s, d) => s + (+d.amount || 0) * (DEAL_STAGES.find(x => x[0] === d.stage)?.[2] || 0) / 100, 0);
-  const wonMonth = S.deals.filter(d => d.stage === 'won' && (d.closedAt || '').startsWith(month));
-  const follows = cs.filter(c => c.nextAction?.date && c.nextAction.date <= addDays(t, 7)).sort((a, b) => a.nextAction.date.localeCompare(b.nextAction.date));
-  const stale = cs.filter(c => ['nego', 'customer'].includes(c.stage) && (!c.lastContactAt || daysBetween(c.lastContactAt, t) > 60) && !c.nextAction?.date)
-    .sort((a, b) => (a.lastContactAt || '').localeCompare(b.lastContactAt || '')).slice(0, 6);
+  const byDate = (a, b) => a.nextAction.date.localeCompare(b.nextAction.date);
+  const due = cs.filter(c => c.nextAction?.date && c.nextAction.date <= t).sort(byDate);
+  const upcoming = cs.filter(c => c.nextAction?.date > t && c.nextAction.date <= addDays(t, 7)).sort(byDate);
+  const talked = new Set(S.activities.filter(a => a.type !== 'event').map(a => a.contactId));
+  const pending = cs.filter(c => !c.nextAction?.date && !c.followDismissed && !talked.has(c.id) && daysBetween(c.metAt || ymd(new Date(c.createdAt)), t) <= 14)
+    .sort((a, b) => b.createdAt - a.createdAt);
   const recent = [...cs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 8);
-  const acts = [...S.activities].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)).slice(0, 8);
-  const byStage = DEAL_STAGES.filter(s => s[0] !== 'lost').map(([k, n]) => { const ds = S.deals.filter(d => d.stage === k); return { k, n, cnt: ds.length, amt: ds.reduce((s, d) => s + (+d.amount || 0), 0) }; });
-  const maxAmt = Math.max(1, ...byStage.map(s => s.amt));
+  const todo = due.length + pending.length;
 
   view.innerHTML = `
-  <div class="page-head"><h1>ダッシュボード</h1><span class="sp"></span><a class="btn primary" href="#scan">${icon('camera')}名刺を登録</a></div>
+  <div class="home-head"><div class="date">${now.getMonth() + 1}月${now.getDate()}日（${WD[now.getDay()]}）${LS.get('owner', '') ? '・' + esc(LS.get('owner', '')) + ' さん' : ''}</div>
+    <h1>${!cs.length ? '名刺を撮って、連絡もれをなくす' : todo ? `今日の連絡は ${todo} 件です` : '今日の連絡はすべて済んでいます'}</h1></div>
   ${noticeHtml()}
-  ${cs.length ? '' : `<div class="panel empty" style="margin-bottom:16px"><b style="color:var(--text);font-size:16px">ようこそ。まずは名刺を1枚登録してみましょう。</b><br>スマホのカメラで撮影するだけで、氏名・会社・連絡先を自動で読み取ります。<br><a class="btn primary" href="#scan">${icon('camera')}名刺を登録</a> <button class="btn" id="sample">サンプルデータで試す</button></div>`}
-  <div class="grid g4" style="margin-bottom:16px">
-    <div class="panel kpi"><div class="l">登録名刺</div><div class="v">${cs.length.toLocaleString()}<small>枚</small></div><div class="s">今月 +${newThisMonth}</div></div>
-    <div class="panel kpi"><div class="l">要フォロー（7日以内）</div><div class="v">${follows.length}<small>件</small></div><div class="s">${follows.filter(c => c.nextAction.date < t).length} 件が期限切れ</div></div>
-    <div class="panel kpi"><div class="l">進行中の商談</div><div class="v">${yenShort(openAmt)}</div><div class="s">${open.length}件 ／ 見込 ${yenShort(weighted)}</div></div>
-    <div class="panel kpi"><div class="l">今月の受注</div><div class="v">${yenShort(wonMonth.reduce((s, d) => s + (+d.amount || 0), 0))}</div><div class="s">${wonMonth.length}件</div></div>
+  <div class="finder">${icon('search')}<input id="hq" type="search" class="input big" placeholder="名前・会社・電話番号で探す" autocomplete="off" aria-label="連絡先を探す"><div id="hres" class="hres" hidden></div></div>
+  <div class="quick">
+    <label class="qbtn main">${icon('camera')}<span><b>名刺を撮る</b><small>撮るだけで自動で読み取ります</small></span><input type="file" accept="image/*" capture="environment" hidden data-quick></label>
+    <label class="qbtn">${icon('upload')}<span><b>写真から登録</b><small>撮影済みの画像を選ぶ</small></span><input type="file" accept="image/*" hidden data-quick></label>
+    <a class="qbtn" href="#scan">${icon('edit')}<span><b>手で入力</b><small>名刺が手元にないとき</small></span></a>
   </div>
-  <div class="side-layout">
+  ${!cs.length ? `<section class="panel start"><h2>使い方</h2><ol>
+      <li><b>名刺をもらったら、その場で撮る</b><span>氏名・会社・連絡先を自動で読み取ります。続けて何枚でも撮れます。</span></li>
+      <li><b>お礼連絡の予定が自動で入る</b><span>登録時に「明日お礼連絡」が予定に入ります（変更・なしも選べます）。</span></li>
+      <li><b>毎日このホームに「今日の連絡」が並ぶ</b><span>連絡したら「記録」。結果をひとこと残して、次の予定を選ぶだけです。</span></li>
+    </ol><button class="btn" id="sample">サンプルデータで試してみる</button></section>` : `
+  <div class="home-grid">
     <div class="stack">
-      <section class="panel"><h2>フォローアップ予定<span class="sp"></span><small>今日〜7日後・期限切れ</small></h2>
-        ${follows.length ? `<ul class="fl">${follows.map(c => {
-          const d = c.nextAction.date, cls = d < t ? 'overdue' : d === t ? 'today' : '';
-          return `<li><span class="date ${cls}">${d < t ? '期限切れ<br>' : d === t ? '今日<br>' : ''}${shortDate(d)}</span>
-          <div class="t"><a href="#contact-${c.id}">${esc(c.nextAction.text || '次回アクション')}</a><div class="s">${esc(c.name)}${c.company ? '・' + esc(c.company) : ''}</div></div>
-          <button class="btn sm" data-done="${c.id}" title="完了にして活動履歴に記録">${icon('check')}完了</button>
-          <button class="btn sm ghost" data-later="${c.id}" title="1週間後に延期">+7日</button></li>`;
-        }).join('')}</ul>` : `<div class="muted small">直近のフォロー予定はありません。連絡先の詳細画面で「次回アクション」を設定できます。</div>`}
+      <section class="panel"><h2>今日の連絡 <span class="cnt ${due.length ? '' : 'zero'}">${due.length}</span><span class="sp"></span><small>期限切れを含む</small></h2>
+        ${due.length ? `<ul class="todo">${due.map(c => todoRow(c, t, 'due')).join('')}</ul>` : `<div class="calm">${icon('check')}今日が期限の連絡はありません。</div>`}
+        ${upcoming.length ? `<details class="later"><summary>この先7日の予定（${upcoming.length}件）</summary><ul class="todo">${upcoming.map(c => todoRow(c, t, 'up')).join('')}</ul></details>` : ''}
       </section>
-      <section class="panel"><h2>最近登録した名刺<span class="sp"></span><a class="btn sm ghost" href="#contacts">すべて見る</a></h2>
-        ${recent.length ? `<div class="recent">${recent.map(c => `<a href="#contact-${c.id}"><div class="im">${c.thumb ? `<img src="${c.thumb}" alt="">` : esc(initials(c))}</div><div class="n">${esc(c.name || '(氏名未入力)')}</div><div class="c">${esc(c.company || '')}</div></a>`).join('')}</div>` : `<div class="muted small">まだ名刺がありません。</div>`}
-      </section>
+      ${pending.length ? `<section class="panel"><h2>まだ連絡していない人 <span class="cnt">${pending.length}</span><span class="sp"></span><small>名刺交換から2週間以内・予定なし</small></h2>
+        <ul class="todo">${pending.map(c => todoRow(c, t, 'pending')).join('')}</ul></section>` : ''}
     </div>
-    <div class="stack">
-      <section class="panel"><h2>商談パイプライン<span class="sp"></span><a class="btn sm ghost" href="#deals">開く</a></h2>
-        ${S.deals.length ? `<div class="pipe">${byStage.map(s => `<div class="r ${s.k}"><span>${s.n} <span class="muted small">${s.cnt}</span></span><div class="bar"><i style="width:${Math.max(s.amt ? 3 : 0, s.amt / maxAmt * 100)}%"></i></div><span class="amt">${yenShort(s.amt)}</span></div>`).join('')}</div>` : `<div class="muted small">商談はまだありません。連絡先から「商談を追加」できます。</div>`}
-      </section>
-      ${stale.length ? `<section class="panel"><h2>しばらく連絡していない相手<span class="sp"></span><small>60日以上</small></h2><ul class="fl">${stale.map(c => `<li><div class="t"><a href="#contact-${c.id}">${esc(c.name)}</a><div class="s">${esc(c.company || '')}・最終接触 ${c.lastContactAt ? fmtDate(c.lastContactAt) : 'なし'}</div></div><span class="badge b-${c.stage}">${stageName(CONTACT_STAGES, c.stage)}</span></li>`).join('')}</ul></section>` : ''}
-      <section class="panel"><h2>最近の活動</h2>
-        ${acts.length ? `<ul class="fl">${acts.map(a => { const c = contactOf(a.contactId); return `<li><span class="date">${shortDate(a.date)}</span><div class="t"><a href="#contact-${a.contactId}">${esc(a.title || stageName(ACT_TYPES, a.type))}</a><div class="s">${esc(stageName(ACT_TYPES, a.type))}・${esc(c?.name || '')}</div></div></li>`; }).join('')}</ul>` : `<div class="muted small">活動履歴はまだありません。</div>`}
-      </section>
-    </div>
-  </div>`;
+    <section class="panel"><h2>最近もらった名刺<span class="sp"></span><a class="btn sm ghost" href="#contacts">すべて見る</a></h2>
+      <div class="recent">${recent.map(c => `<a href="#contact-${c.id}"><div class="im">${c.thumb ? `<img src="${c.thumb}" alt="">` : esc(initials(c))}</div><div class="n">${esc(c.name || '(氏名未入力)')}</div><div class="c">${esc(c.company || '')}</div></a>`).join('')}</div>
+    </section>
+  </div>`}`;
+
+  bindNotice(); bindCopy();
   $('#sample')?.addEventListener('click', () => loadSample());
-  bindNotice();
-  $$('[data-done]').forEach(b => b.onclick = async () => {
-    const c = contactOf(b.dataset.done); const text = c.nextAction.text || 'フォローアップ';
-    c.nextAction = null; await saveContact(c);
-    await saveActivity({ id: uid(), contactId: c.id, type: 'note', date: today(), title: '完了: ' + text, body: '' });
-    toast('完了にして活動履歴に記録しました'); renderDashboard();
+  const hq = $('#hq'), hres = $('#hres');
+  const search = () => {
+    const q = hq.value.trim().normalize('NFKC').toLowerCase(); const qd = q.replace(/\D/g, '');
+    if (!q) { hres.hidden = true; return; }
+    const hits = S.contacts.filter(c => [c.name, c.nameKana, c.company, c.department, c.email, ...(c.tags || [])].join(' ').normalize('NFKC').toLowerCase().replace(/\s/g, '').includes(q.replace(/\s/g, ''))
+      || (qd.length >= 3 && [c.phone, c.mobile].some(p => (p || '').replace(/\D/g, '').includes(qd)))).slice(0, 8);
+    hres.hidden = false;
+    hres.innerHTML = hits.length ? hits.map(c => `<a href="#contact-${c.id}"><span class="thumb">${c.thumb ? `<img src="${c.thumb}" alt="">` : esc(initials(c))}</span><span class="txt"><b>${esc(c.name || '(氏名未入力)')}</b><small>${esc([c.company, c.title].filter(Boolean).join('・'))}</small></span><small class="tel">${esc(c.mobile || c.phone || '')}</small></a>`).join('')
+      : `<div class="none">見つかりません。<a href="#scan">新しく登録する</a></div>`;
+  };
+  hq.addEventListener('input', debounce(search, 80));
+  hq.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = hres.querySelector('a'); if (a) location.hash = a.getAttribute('href'); } if (e.key === 'Escape') { hq.value = ''; hres.hidden = true; } });
+  $$('[data-log]').forEach(b => b.onclick = () => logSheet(b.dataset.log, renderHome));
+  $$('[data-snooze]').forEach(b => b.onclick = async () => { const c = contactOf(b.dataset.snooze); c.nextAction.date = addDays(t, 1); await saveContact(c); toast(`${c.name} さんの連絡を明日に回しました`); renderHome(); });
+  $$('[data-dismiss]').forEach(b => b.onclick = async () => { const c = contactOf(b.dataset.dismiss); c.followDismissed = true; await saveContact(c); toast('一覧から外しました'); renderHome(); });
+}
+function bindCopy(root = document) {
+  $$('[data-copy]', root).forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast(`${b.dataset.copy} をコピーしました`); }
+    catch { toast(`コピーできませんでした: ${b.dataset.copy}`, true); }
   });
-  $$('[data-later]').forEach(b => b.onclick = async () => {
-    const c = contactOf(b.dataset.later); c.nextAction.date = addDays(c.nextAction.date < today() ? today() : c.nextAction.date, 7);
-    await saveContact(c); toast(`${shortDate(c.nextAction.date)} に延期しました`); renderDashboard();
-  });
+}
+// 連絡したあとの記録（結果をひとこと＋次の予定）を1画面で
+function logSheet(id, after) {
+  const c = contactOf(id); if (!c) return;
+  const task = c.nextAction?.text || '';
+  const m = openModal(`<h3>${esc(c.name)} さんとのやりとりを記録</h3>
+    ${task ? `<div class="small muted" style="margin:-8px 0 12px">予定していたこと: ${esc(task)}</div>` : ''}
+    <form id="lf" class="stack">
+      <div><div class="lbl">どうやって</div><div class="chips">${[['call', '電話'], ['email', 'メール'], ['meeting', '面談'], ['visit', '訪問'], ['note', 'その他']].map(([k, n], i) => `<label class="chipr"><input type="radio" name="type" value="${k}" ${i === 0 ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+      <div><div class="lbl">結果（ひとことでOK）</div><textarea class="input" name="body" rows="3" placeholder="例: 資料を送付。来週木曜に返事をもらう"></textarea></div>
+      <div><div class="lbl">次にやること</div>
+        <div class="chips">${[['', 'なし'], ['1', '明日'], ['3', '3日後'], ['7', '1週間後'], ['30', '1か月後']].map(([n, l], i) => `<label class="chipr"><input type="radio" name="next" value="${n}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+          <input type="date" class="input" name="nextDate" style="width:auto;padding:5px 8px" aria-label="日付を指定"></div>
+        <input class="input" name="nextText" placeholder="例: 返事を確認する" style="margin-top:8px" hidden></div>
+    </form>
+    <div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn primary" id="lsave">${icon('check')}記録する</button></div>`);
+  const f = $('#lf', m);
+  const syncNext = () => { f.nextText.hidden = !(f.next.value || f.nextDate.value); };
+  f.addEventListener('change', e => { if (e.target.name === 'nextDate' && e.target.value) f.querySelector('input[name=next][value=""]').checked = false; if (e.target.name === 'next') f.nextDate.value = ''; syncNext(); });
+  $('#lsave', m).onclick = async () => {
+    const type = f.type.value, body = f.body.value.trim();
+    const nextDate = f.nextDate.value || (f.next.value ? addDays(today(), +f.next.value) : '');
+    await saveActivity({ id: uid(), contactId: id, type, date: today(), title: task ? `${stageName(ACT_TYPES, type)}: ${task}` : stageName(ACT_TYPES, type), body, by: LS.get('owner', '') });
+    c.nextAction = nextDate ? { date: nextDate, text: f.nextText.value.trim() || '次回フォロー' } : null;
+    c.followDismissed = true;
+    if (c.stage === 'new') c.stage = 'approach';
+    await saveContact(c);
+    closeModal(); toast(nextDate ? `記録しました。次は ${shortDate(nextDate)}` : '記録しました'); after?.();
+  };
 }
 
 /* ================= CONTACTS ================= */
@@ -690,15 +829,17 @@ async function renderContact(id) {
       <div class="org">${c.company ? `<a href="#company-${coKey(c.company)}">${esc(c.company)}</a>` : ''} ${esc([c.department, c.title].filter(Boolean).join(' ／ '))}</div>
     </div>
     <div class="row-flex">
+      <button class="btn primary" id="logBtn">${icon('check')}やりとりを記録</button>
       <select class="input" id="stage" style="width:auto" aria-label="ステージ">${CONTACT_STAGES.map(([k, n]) => `<option value="${k}" ${c.stage === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <a class="btn" href="#edit-${c.id}">${icon('edit')}編集</a>
       <button class="btn" id="vcf" title="スマホの連絡先に追加できる形式で保存">${icon('down')}vCard</button>
       <button class="btn ghost danger" id="del" aria-label="削除">${icon('trash')}</button>
     </div>
   </div>
+  ${c.mobile || c.phone || c.email ? `<div class="reach" style="margin:-6px 0 16px">${reachChips(c)}</div>` : ''}
   <div class="side-layout">
     <div class="stack">
-      <section class="panel"><h2>次回アクション</h2>
+      <section class="panel"><h2>次にやること</h2>
         <div class="next ${naCls}" id="naView" ${na?.date || na?.text ? '' : 'hidden'}><b>${na?.date ? shortDate(na.date) : ''}</b><span style="flex:1">${esc(na?.text || '')}</span>
           <button class="btn sm" id="naDone">${icon('check')}完了</button><button class="btn sm ghost" id="naEdit">変更</button></div>
         <form id="naForm" class="row-flex" ${na?.date || na?.text ? 'hidden' : ''}>
@@ -752,10 +893,8 @@ async function renderContact(id) {
   for (const im of $$('[data-img]')) {
     dbGet('images', im.dataset.img).then(r => { if (!r?.blob) return; const u = URL.createObjectURL(r.blob); ui.urls.push(u); im.src = u; im.onclick = () => showImage(u); });
   }
-  $$('[data-copy]').forEach(b => b.onclick = async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); toast('コピーしました'); }
-    catch { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('選択しました。長押し／Ctrl+Cでコピーしてください'); }
-  });
+  bindCopy();
+  $('#logBtn').onclick = () => logSheet(id, () => renderContact(id));
   $('#star').onclick = async () => { c.starred = !c.starred; await saveContact(c); renderContact(id); };
   $('#stage').onchange = async e => { c.stage = e.target.value; await saveContact(c); toast(`ステージを「${stageName(CONTACT_STAGES, c.stage)}」に変更しました`); };
   $('#vcf').onclick = () => download(`${c.name || 'contact'}.vcf`, toVCard([c]), 'text/vcard');
@@ -781,87 +920,95 @@ async function renderContact(id) {
   $$('.deal-list [data-deal]').forEach(el => el.onclick = () => dealModal(S.deals.find(d => d.id === el.dataset.deal), () => renderContact(id)));
 }
 
-/* ================= SCAN / EDIT ================= */
+/* ================= SCAN / EDIT =================
+   撮る → 自動で読み取り → 主要項目だけ確認 → 保存 → すぐ次の名刺へ */
+const MAIN_FIELDS = ['name', 'company', 'department', 'title', 'email', 'phone', 'mobile'];
+const MORE_FIELDS = ['nameKana', 'fax', 'zip', 'address', 'url'];
+const FOLLOW_CHOICES = [['', 'しない'], ['0', '今日'], ['1', '明日'], ['3', '3日後'], ['7', '1週間後']];
 async function renderScan(editId) {
   const editing = editId ? contactOf(editId) : null;
   if (editId && !editing) { view.innerHTML = `<div class="panel empty">連絡先が見つかりません。</div>`; return; }
-  const st = { front: null, back: null, raw: '', busy: false };
+  const st = { front: null, back: null, busy: false, readBy: '' };
   const base = editing ? { ...editing } : { stage: 'new', metAt: today(), metPlace: LS.get('lastPlace', ''), owner: LS.get('owner', '') };
-  const ai = aiMode();
+  const pendingFile = ui.pendingFile; ui.pendingFile = null;
+  const follow = String(LS.get('followDefault', '1'));
+  const field = k => { const [, l, type] = CARD_FIELDS.find(f => f[0] === k); return `<label class="f ${['address', 'company'].includes(k) ? 'full' : ''}"><span>${l}${k === 'name' ? ' <b style="color:var(--accent)">*</b>' : ''}</span><input class="input" name="${k}" type="${type || 'text'}" value="${esc(base[k] || '')}" ${type === 'tel' ? 'inputmode="tel"' : ''} ${type === 'email' ? 'inputmode="email"' : ''}></label>`; };
+  const batch = ui.batch && ui.batch.date === today() ? ui.batch : null;
 
   view.innerHTML = `
   ${editing ? `<a class="back" href="#contact-${editing.id}">${icon('back')}${esc(editing.name)}</a>` : ''}
-  <div class="page-head"><h1>${editing ? '連絡先を編集' : '名刺を登録'}</h1></div>
+  <div class="page-head"><h1>${editing ? '連絡先を編集' : '名刺を登録'}</h1>${batch && !editing ? `<span class="badge b-approach">今日 ${batch.n + 1} 枚目</span>` : ''}</div>
   <div class="grid g2" style="align-items:start">
-    <section class="panel stack">
-      <h2>${icon('camera')}名刺画像<span class="sp"></span><small>表・裏どちらも登録できます</small></h2>
-      <div class="slots">${['front', 'back'].map(k => `<div class="slot" data-slot="${k}"></div>`).join('')}</div>
-      <div>
-        <div class="readbtns">
-          <button class="btn primary" id="readAI" ${ai === 'claude' || ai === 'key' ? '' : 'disabled'}>${icon('sparkle')}AIで読み取り<small id="aiNote">${aiNote(ai)}</small></button>
-          <button class="btn dark" id="readOCR">${icon('scan')}端末内OCRで読み取り<small>無料・画像は外部送信なし</small></button>
-        </div>
-        <div id="ocrStatus" class="small muted" style="margin-top:8px" hidden><span id="ocrMsg"></span><div class="progress"><i id="ocrBar"></i></div></div>
-      </div>
-      <details class="raw" id="rawBox" hidden><summary>読み取った生テキスト</summary><pre id="rawText"></pre></details>
-      <div class="alert info small" id="aiHint" ${ai === 'claude' || ai === 'key' ? 'hidden' : ''}>端末内OCRは日本語名刺で誤読が出やすいため、読み取り後に右のフォームで確認・修正してください。${IN_ARTIFACT ? '' : '精度を上げたい場合は <a href="#data">設定・データ</a> で Claude APIキーを登録すると「AIで読み取り」が使えます。'}</div>
+    <section class="panel stack" id="imgPanel">
+      <div class="slot big" data-slot="front"></div>
+      <div class="row-flex small" id="backRow"></div>
+      <div id="ocrStatus" class="readst" hidden><span id="ocrMsg"></span><div class="progress"><i id="ocrBar"></i></div></div>
+      <div class="small muted row-flex" id="readLine" hidden><span id="readBy"></span><span class="sp"></span><button type="button" class="btn sm ghost" id="reread"></button></div>
+      <details class="raw" id="rawBox" hidden><summary>読み取った文字（原文）</summary><pre id="rawText"></pre></details>
     </section>
     <form class="panel" id="cform" autocomplete="off" novalidate>
-      <h2>${icon('edit')}名刺の情報</h2>
       <div id="dupBox"></div>
-      <div class="form-grid">
-        ${CARD_FIELDS.map(([k, l, type]) => `<label class="f ${['address', 'company'].includes(k) ? 'full' : ''}"><span>${l}${k === 'name' ? ' <b style="color:var(--accent)">*</b>' : ''}</span><input class="input" name="${k}" type="${type || 'text'}" value="${esc(base[k] || '')}" ${type === 'tel' ? 'inputmode="tel"' : ''}></label>`).join('')}
-      </div>
+      <div class="form-grid">${MAIN_FIELDS.map(field).join('')}</div>
+      <details class="more" ${editing ? 'open' : ''} id="moreBox"><summary>ふりがな・FAX・住所・Web <span id="moreCount"></span></summary><div class="form-grid" style="margin-top:8px">${MORE_FIELDS.map(field).join('')}</div></details>
       <hr class="sep">
-      <h2>CRM情報</h2>
       <div class="form-grid">
-        <label class="f"><span>ステージ</span><select class="input" name="stage">${CONTACT_STAGES.map(([k, n]) => `<option value="${k}" ${base.stage === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="f"><span>担当者（自社）</span><input class="input" name="owner" value="${esc(base.owner || '')}"></label>
-        <label class="f"><span>交換日</span><input class="input" type="date" name="metAt" value="${esc(base.metAt || '')}"></label>
-        <label class="f"><span>交換場所・イベント</span><input class="input" name="metPlace" list="placesdl" value="${esc(base.metPlace || '')}" placeholder="例: 〇〇展示会 / 紹介"></label>
-        <label class="f full"><span>タグ（カンマ区切り）</span><input class="input" name="tags" list="tagsdl" value="${esc((base.tags || []).join(', '))}" placeholder="例: 見込み高, 製造業"></label>
-        ${editing ? '' : `<label class="f"><span>次回アクション日</span><input class="input" type="date" name="naDate" value=""></label>
-        <label class="f"><span>次回アクション</span><input class="input" name="naText" placeholder="例: お礼メールを送る"></label>`}
-        <label class="f full"><span>メモ</span><textarea class="input" name="memo" rows="3" placeholder="会話の内容、人柄、紹介者など">${esc(base.memo || '')}</textarea></label>
+        <label class="f"><span>会った場所・きっかけ</span><input class="input" name="metPlace" list="placesdl" value="${esc(base.metPlace || '')}" placeholder="例: 〇〇展示会 / 紹介"></label>
+        <label class="f"><span>会った日</span><input class="input" type="date" name="metAt" value="${esc(base.metAt || '')}"></label>
+        <label class="f full"><span>メモ（話したこと・特徴など）</span><textarea class="input" name="memo" rows="2" placeholder="例: 在庫管理に課題。年明けに検討開始">${esc(base.memo || '')}</textarea></label>
       </div>
+      ${editing ? '' : `<div class="follow"><div class="lbl">お礼・初回連絡の予定</div><div class="chips">${FOLLOW_CHOICES.map(([v, l]) => `<label class="chipr"><input type="radio" name="follow" value="${v}" ${v === follow ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`}
+      <details class="more" ${editing ? 'open' : ''}><summary>ステージ・タグ・担当者</summary>
+        <div class="form-grid" style="margin-top:8px">
+          <label class="f"><span>ステージ</span><select class="input" name="stage">${CONTACT_STAGES.map(([k, n]) => `<option value="${k}" ${base.stage === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label class="f"><span>担当者（自社）</span><input class="input" name="owner" value="${esc(base.owner || '')}"></label>
+          <label class="f full"><span>タグ（カンマ区切り）</span><input class="input" name="tags" list="tagsdl" value="${esc((base.tags || []).join(', '))}" placeholder="例: 見込み高, 製造業"></label>
+        </div></details>
       <datalist id="placesdl">${allPlaces().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
       <datalist id="tagsdl">${allTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-      <div class="row-flex" style="margin-top:18px">
-        <span class="sp"></span>
-        ${editing ? '' : '<button type="button" class="btn" id="saveNext">保存して次の名刺</button>'}
-        <button class="btn primary" id="save">${icon('check')}保存</button>
+      <div class="savebar">
+        ${editing ? '' : `<button type="button" class="btn" id="saveOpen">保存して詳細を開く</button>`}
+        <button class="btn primary" id="save">${icon('check')}${editing ? '保存' : '保存'}</button>
       </div>
     </form>
   </div>`;
 
   const form = $('#cform');
   // ---- image slots ----
+  const pickHtml = (k, big) => `<label class="btn ${big ? 'primary' : 'sm dark'}">${icon('camera')}撮影<input type="file" accept="image/*" capture="environment" hidden data-file="${k}"></label>
+      <label class="btn ${big ? '' : 'sm'}">${icon('upload')}画像を選ぶ<input type="file" accept="image/*" hidden data-file="${k}"></label>`;
   const drawSlot = k => {
-    const el = $(`[data-slot="${k}"]`); const s = st[k]; const label = k === 'front' ? '表' : '裏';
+    if (k === 'back') {
+      const row = $('#backRow'); const s = st.back;
+      row.innerHTML = s ? `<span class="muted">裏面:</span><span class="backthumb"></span><button type="button" class="btn sm ghost" data-rot-back>${icon('rotate')}回転</button><button type="button" class="btn sm ghost" data-rm-back>${icon('trash')}外す</button>`
+        : `<span class="muted">裏面にも情報がある場合</span>${pickHtml('back', false)}`;
+      if (s) { const cv = drawScaled(s.img, 200, s.rot); $('.backthumb', row).appendChild(cv); $('[data-rot-back]', row).onclick = () => { s.rot = (s.rot + 90) % 360; s.changed = true; drawSlot('back'); }; $('[data-rm-back]', row).onclick = () => { st.back = null; st.backRemoved = true; drawSlot('back'); }; }
+      $$('[data-file]', row).forEach(i => i.onchange = () => i.files[0] && setImage('back', i.files[0]));
+      return;
+    }
+    const el = $('[data-slot="front"]'); const s = st.front;
     el.classList.toggle('has', !!s);
     if (!s) {
-      el.innerHTML = `<span class="lbl">${label}</span><div class="pick"><div class="muted small">${k === 'front' ? '名刺の表面' : '裏面（任意）'}</div>
-        <div class="row-flex"><label class="btn sm dark">${icon('camera')}撮影<input type="file" accept="image/*" capture="environment" hidden data-file="${k}"></label>
-        <label class="btn sm">${icon('upload')}画像を選択<input type="file" accept="image/*" hidden data-file="${k}"></label></div>
-        <div class="muted small" style="font-size:11px">ドラッグ＆ドロップ／貼り付けも可</div></div>`;
-      $$('[data-file]', el).forEach(i => i.onchange = () => i.files[0] && setImage(k, i.files[0]));
+      el.innerHTML = `<div class="pick"><div><b>名刺の表面</b><div class="muted small">明るい場所で、名刺が画面いっぱいになるように</div></div><div class="row-flex">${pickHtml('front', true)}</div><div class="muted small" style="font-size:11px">パソコンでは画像のドラッグ＆ドロップ・貼り付けもできます</div></div>`;
+      $$('[data-file]', el).forEach(i => i.onchange = () => i.files[0] && setImage('front', i.files[0]));
     } else {
-      el.innerHTML = `<span class="lbl">${label}</span>`;
-      const cv = drawScaled(s.img, 900, s.rot); el.appendChild(cv);
-      el.insertAdjacentHTML('beforeend', `<div class="tools"><button type="button" class="btn sm" data-rot title="90°回転" aria-label="回転">${icon('rotate')}</button><button type="button" class="btn sm" data-rm title="削除" aria-label="削除">${icon('trash')}</button></div>`);
-      $('[data-rot]', el).onclick = () => { s.rot = (s.rot + 90) % 360; s.changed = true; drawSlot(k); };
-      $('[data-rm]', el).onclick = () => { st[k] = null; st[k + 'Removed'] = true; drawSlot(k); };
+      el.innerHTML = '';
+      el.appendChild(drawScaled(s.img, 900, s.rot));
+      el.insertAdjacentHTML('beforeend', `<div class="tools"><button type="button" class="btn sm" data-rot title="90°回転して読み直す" aria-label="回転">${icon('rotate')}</button><label class="btn sm" title="撮り直す" aria-label="撮り直す">${icon('camera')}<input type="file" accept="image/*" capture="environment" hidden data-file="front"></label><button type="button" class="btn sm" data-rm title="外す" aria-label="外す">${icon('trash')}</button></div>`);
+      $('[data-rot]', el).onclick = () => { s.rot = (s.rot + 90) % 360; s.changed = true; drawSlot('front'); if (!editing) autoRead(); };
+      $('[data-rm]', el).onclick = () => { st.front = null; st.frontRemoved = true; drawSlot('front'); };
+      $$('[data-file]', el).forEach(i => i.onchange = () => i.files[0] && setImage('front', i.files[0]));
     }
   };
   const setImage = async (k, file) => {
     try { const img = await fileToImage(file); st[k] = { img, rot: 0, changed: true }; drawSlot(k); }
-    catch { toast('画像を読み込めませんでした', true); }
+    catch { toast('画像を読み込めませんでした', true); return; }
+    if (!editing || !form.name.value) autoRead();
   };
+  const fEl = $('[data-slot="front"]');
+  fEl.addEventListener('dragover', e => { e.preventDefault(); fEl.classList.add('drag'); });
+  fEl.addEventListener('dragleave', () => fEl.classList.remove('drag'));
+  fEl.addEventListener('drop', e => { e.preventDefault(); fEl.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f?.type.startsWith('image/')) setImage(st.front ? 'back' : 'front', f); });
   for (const k of ['front', 'back']) {
-    const el = $(`[data-slot="${k}"]`);
-    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
-    el.addEventListener('dragleave', () => el.classList.remove('drag'));
-    el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f?.type.startsWith('image/')) setImage(k, f); });
     if (editing?.images?.[k]) {
       const r = await dbGet('images', editing.images[k]);
       if (r?.blob) { try { st[k] = { img: await fileToImage(r.blob), rot: 0, changed: false }; } catch { } }
@@ -872,68 +1019,81 @@ async function renderScan(editId) {
   document.addEventListener('paste', onPaste);
   window.addEventListener('hashchange', () => document.removeEventListener('paste', onPaste), { once: true });
 
-  // ---- reading ----
+  // ---- reading（撮ったら自動で。使える中で一番精度の高い方法を選ぶ） ----
   const status = (msg, p) => { $('#ocrStatus').hidden = !msg; $('#ocrMsg').textContent = msg || ''; $('#ocrBar').style.width = Math.round((p || 0) * 100) + '%'; };
   const fill = (fields, raw) => {
-    let n = 0;
+    let n = 0, more = 0;
     for (const [k] of CARD_FIELDS) {
-      const v = (fields[k] || '').trim(); if (!v) continue;
+      const v = (fields[k] || '').trim(); if (!v || !form[k]) continue;
       form[k].value = v; form[k].classList.remove('hl'); void form[k].offsetWidth; form[k].classList.add('hl'); n++;
+      if (MORE_FIELDS.includes(k)) more++;
     }
-    if (fields.other) form.memo.value = [form.memo.value, fields.other].filter(Boolean).join('\n');
-    if (raw) { $('#rawBox').hidden = false; $('#rawText').textContent = raw; }
+    $('#moreCount').textContent = more ? `（${more}項目を読み取り済み）` : '';
+    if (fields.other && !form.memo.value.includes(fields.other)) form.memo.value = [form.memo.value, fields.other].filter(Boolean).join('\n');
+    $('#rawBox').hidden = !raw; $('#rawText').textContent = raw || '';
     checkDup();
     return n;
   };
-  const needImage = () => { if (!st.front && !st.back) { toast('先に名刺画像を撮影・選択してください', true); return false; } return true; };
-  const setBusy = b => { st.busy = b; $('#readAI').disabled = b || !['claude', 'key'].includes(aiMode()); $('#readOCR').disabled = b; };
-  $('#readOCR').onclick = async () => {
-    if (!needImage() || st.busy) return; setBusy(true);
-    try {
-      const slots = ['front', 'back'].filter(k => st[k]);
-      let lines = [], raw = '';
-      for (const [i, k] of slots.entries()) {
-        const res = await ocrImage(st[k], (msg, p) => status(`${slots.length > 1 ? `(${i + 1}/${slots.length}) ` : ''}${msg}`, p));
-        lines = lines.concat(res.lines); raw += (raw ? '\n---\n' : '') + res.text;
-      }
-      const n = fill(parseCard(lines), raw);
-      status(''); toast(n ? `${n}項目を読み取りました。内容を確認してください` : '文字を読み取れませんでした。明るい場所で正面から撮り直すか、手入力してください', !n);
-    } catch (e) { console.error(e); status(''); toast('OCRに失敗しました: ' + e.message, true); }
-    setBusy(false);
+  const canAI = () => ['claude', 'key'].includes(aiMode());
+  const runOCR = async () => {
+    const slots = ['front', 'back'].filter(k => st[k]); let lines = [], raw = '';
+    for (const [i, k] of slots.entries()) {
+      const res = await ocrImage(st[k], (msg, p) => status(`${slots.length > 1 ? `(${i + 1}/${slots.length}) ` : ''}${msg}`, p));
+      lines = lines.concat(res.lines); raw += (raw ? '\n---\n' : '') + res.text;
+    }
+    return fill(parseCard(lines), raw);
   };
-  $('#readAI').onclick = async () => {
-    if (!needImage() || st.busy) return; setBusy(true); status('AIが名刺を読み取り中…', .35);
-    if (!['claude', 'key'].includes(aiMode())) { setBusy(false); status(''); return; }
+  const runAI = async () => {
+    status('AIが名刺を読み取り中…', .3);
     const timer = setInterval(() => { const b = $('#ocrBar'); if (b) b.style.width = Math.min(92, parseFloat(b.style.width) + 4) + '%'; }, 500);
-    try {
-      const fields = await aiReadCard(['front', 'back'].filter(k => st[k]).map(k => st[k]));
-      const n = fill(fields, '');
-      toast(`${n}項目を読み取りました。内容を確認してください`);
-    } catch (e) { console.error(e); toast(e.message, true); }
-    clearInterval(timer); status(''); setBusy(false);
+    try { return fill(await aiReadCard(['front', 'back'].filter(k => st[k]).map(k => st[k])), ''); } finally { clearInterval(timer); }
   };
+  const showReadLine = () => {
+    $('#readLine').hidden = !st.readBy;
+    $('#readBy').textContent = st.readBy === 'ai' ? 'AIで読み取りました。違うところだけ直してください。' : '端末内OCRで読み取りました。誤読がないか確認してください。';
+    const other = st.readBy === 'ai' ? '端末内OCRで読み直す' : canAI() ? 'AIで読み直す（高精度）' : '';
+    $('#reread').hidden = !other; $('#reread').textContent = other;
+  };
+  const autoRead = async (prefer) => {
+    if (!st.front && !st.back) return; if (st.busy) return; st.busy = true;
+    if (IN_ARTIFACT && aiSample === undefined) { status('読み取りの準備中…', .1); await resolveAISample(); }
+    let method = prefer || (canAI() ? 'ai' : 'ocr'), n = 0;
+    try {
+      n = method === 'ai' ? await runAI() : await runOCR();
+    } catch (e) {
+      console.error(e);
+      if (method === 'ai' && !prefer) { toast(e.message + '。端末内OCRで読み取ります', true); method = 'ocr'; try { n = await runOCR(); } catch (e2) { toast('読み取れませんでした。手で入力してください', true); } }
+      else toast(e.message, true);
+    }
+    status(''); st.busy = false; st.readBy = n ? method : '';
+    showReadLine();
+    if (n) { toast(`${n}項目を読み取りました`); if (matchMedia('(max-width: 860px)').matches) form.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (!st.readBy) toast('文字を読み取れませんでした。明るい場所で正面から撮り直すか、手で入力してください', true);
+  };
+  $('#reread').onclick = () => autoRead(st.readBy === 'ai' ? 'ocr' : 'ai');
 
   // ---- duplicate check ----
   let dupChoice = null;
   const checkDup = () => {
     if (!form.isConnected) return null;
     const d = findDuplicate({ name: form.name.value, email: form.email.value, company: form.company.value }, editing?.id);
-    $('#dupBox').innerHTML = d ? `<div class="alert" style="margin-bottom:12px">似た連絡先が登録済みです: <a href="#contact-${d.id}">${esc(d.name)}${d.company ? '（' + esc(d.company) + '）' : ''}</a></div>` : '';
+    $('#dupBox').innerHTML = d ? `<div class="alert" style="margin-bottom:12px">似た連絡先が登録済みです: <a href="#contact-${d.id}">${esc(d.name)}${d.company ? '（' + esc(d.company) + '）' : ''}</a>（保存時に統合するか選べます）</div>` : '';
     return d;
   };
   form.addEventListener('input', debounce(e => { if (['name', 'email', 'company'].includes(e.target.name)) checkDup(); }, 300));
   checkDup();
 
   // ---- save ----
-  const save = async next => {
+  const save = async open => {
     const fd = Object.fromEntries(new FormData(form));
     if (!fd.name.trim() && !fd.company.trim()) { toast('氏名か会社名を入力してください', true); form.name.focus(); return; }
+    if (st.busy) { toast('読み取り中です。終わるまでお待ちください', true); return; }
     let target = editing;
     const dup = !editing && checkDup();
     if (dup && dupChoice !== 'new') {
       const choice = await new Promise(res => {
         const m = openModal(`<h3>似た連絡先が見つかりました</h3><p class="small"><b>${esc(dup.name)}</b>${dup.company ? '（' + esc(dup.company) + '）' : ''} が登録済みです。</p>
-          <p class="small muted">「既存に統合」すると、空欄の項目だけを今回の内容で補い、名刺画像を更新し、再交換として活動履歴に記録します。</p>
+          <p class="small muted">「既存に統合」すると、空欄の項目だけを今回の内容で補い、名刺画像を更新し、再交換として履歴に残します。</p>
           <div class="acts"><button class="btn" data-c="cancel">戻る</button><button class="btn" data-c="new">別人として登録</button><button class="btn dark" data-c="merge">既存に統合</button></div>`);
         m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { closeModal(); res(b.dataset.c); });
       });
@@ -942,13 +1102,16 @@ async function renderScan(editId) {
     }
     const merging = target && !editing;
     const c = target ? { ...target } : { id: uid(), createdAt: Date.now(), images: {} };
-    for (const [k] of CARD_FIELDS) { const v = fd[k].trim(); if (merging ? (v && !c[k]) : true) c[k] = v; }
+    for (const [k] of CARD_FIELDS) { const v = (fd[k] || '').trim(); if (merging ? (v && !c[k]) : true) c[k] = v; }
     if (merging) { if (fd.memo.trim()) c.memo = [c.memo, fd.memo.trim()].filter(Boolean).join('\n'); }
     else { c.memo = fd.memo.trim(); c.stage = fd.stage; c.metAt = fd.metAt; c.metPlace = fd.metPlace.trim(); c.owner = fd.owner.trim(); }
     c.tags = merging ? [...new Set([...(c.tags || []), ...splitTags(fd.tags)])] : splitTags(fd.tags);
-    if (!editing && fd.naDate) c.nextAction = { date: fd.naDate, text: fd.naText.trim() };
+    let followDate = '';
+    if (!editing && fd.follow !== '' && fd.follow != null) {
+      followDate = addDays(today(), +fd.follow);
+      if (!c.nextAction?.date || followDate < c.nextAction.date) c.nextAction = { date: followDate, text: merging ? '再会のお礼連絡' : 'お礼・初回の連絡' };
+    }
     c.images = { ...(c.images || {}) };
-    // images
     for (const k of ['front', 'back']) {
       const s = st[k];
       if (s && (s.changed || s.rot)) {
@@ -961,16 +1124,39 @@ async function renderScan(editId) {
     if (thumbSrc && (thumbSrc.changed || thumbSrc.rot || !c.thumb)) c.thumb = drawScaled(thumbSrc.img, 360, thumbSrc.rot).toDataURL('image/jpeg', .72);
     else if (!thumbSrc && !merging) c.thumb = '';
     await saveContact(c);
-    if (!editing) {
-      await saveActivity({ id: uid(), contactId: c.id, type: 'event', date: fd.metAt || today(), title: merging ? '名刺を再交換' : '名刺交換', body: fd.metPlace.trim() });
-      if (fd.metPlace.trim()) LS.set('lastPlace', fd.metPlace.trim());
-      if (fd.owner.trim()) LS.set('owner', fd.owner.trim());
-    }
-    toast(editing ? '保存しました' : merging ? '既存の連絡先に統合しました' : '登録しました');
-    if (next) { renderScan(); } else go('#contact-' + c.id);
+    if (editing) { toast('保存しました'); return go('#contact-' + c.id); }
+    await saveActivity({ id: uid(), contactId: c.id, type: 'event', date: fd.metAt || today(), title: merging ? '名刺を再交換' : '名刺交換', body: fd.metPlace.trim() });
+    LS.set('lastPlace', fd.metPlace.trim());
+    if (fd.owner.trim()) LS.set('owner', fd.owner.trim());
+    LS.set('followDefault', fd.follow ?? '');
+    ui.batch = { date: today(), n: (batch?.n || 0) + 1, place: fd.metPlace.trim() };
+    if (open) return go('#contact-' + c.id);
+    showSaved(c, merging, followDate);
   };
   form.onsubmit = e => { e.preventDefault(); save(false); };
-  $('#saveNext')?.addEventListener('click', () => save(true));
+  $('#saveOpen')?.addEventListener('click', () => save(true));
+
+  if (pendingFile) setImage('front', pendingFile);
+}
+// 保存直後: すぐ次の名刺を撮れるように
+function showSaved(c, merged, followDate) {
+  const b = ui.batch;
+  view.innerHTML = `
+  <section class="panel saved">
+    <div class="ok">${icon('check')}</div>
+    <h1>${esc(c.name || c.company)} さんを${merged ? '既存の連絡先に統合' : '登録'}しました</h1>
+    <p class="muted">${esc([c.company, c.title].filter(Boolean).join('・'))}${followDate ? `<br>${followDate === today() ? '今日' : shortDate(followDate)} にお礼・初回連絡の予定を入れました。ホームの「今日の連絡」に出ます。` : ''}</p>
+    <div class="quick one">
+      <label class="qbtn main">${icon('camera')}<span><b>次の名刺を撮る</b><small>${b.place ? `会った場所「${esc(b.place)}」を引き継ぎます` : '続けて登録できます'}</small></span><input type="file" accept="image/*" capture="environment" hidden data-quick></label>
+    </div>
+    <div class="row-flex" style="justify-content:center">
+      <label class="btn">${icon('upload')}写真から選ぶ<input type="file" accept="image/*" hidden data-quick></label>
+      <a class="btn" href="#contact-${c.id}">この人の詳細</a>
+      <a class="btn ghost" href="#home">ホームへ</a>
+    </div>
+    <p class="small muted">今日の登録: ${b.n} 枚</p>
+  </section>`;
+  window.scrollTo(0, 0);
 }
 
 /* ---------- image helpers ---------- */
@@ -1327,7 +1513,10 @@ function renderDeals() {
     <div class="page-head"><h1>商談</h1><span class="sp"></span>
       <label class="row-flex small"><input type="checkbox" id="lost" ${showLost ? 'checked' : ''} style="accent-color:var(--accent)">失注も表示</label>
       <button class="btn primary" id="add">${icon('plus')}商談を追加</button></div>
-    <div class="muted small" style="margin:-10px 0 14px">カードをドラッグしてステージを移動できます（スマホはタップして変更）。</div>
+    ${(() => { const t = today(), month = t.slice(0, 7); const open = S.deals.filter(d => !['won', 'lost'].includes(d.stage)); const won = S.deals.filter(d => d.stage === 'won' && (d.closedAt || '').startsWith(month));
+      const w = open.reduce((s, d) => s + (+d.amount || 0) * (DEAL_STAGES.find(x => x[0] === d.stage)?.[2] || 0) / 100, 0);
+      return `<div class="grid g3" style="margin:-4px 0 14px"><div class="panel kpi"><div class="l">進行中</div><div class="v">${yenShort(open.reduce((s, d) => s + (+d.amount || 0), 0))}</div><div class="s">${open.length}件</div></div><div class="panel kpi"><div class="l">確度で見込んだ金額</div><div class="v">${yenShort(w)}</div><div class="s">金額×ステージの確度</div></div><div class="panel kpi"><div class="l">今月の受注</div><div class="v">${yenShort(won.reduce((s, d) => s + (+d.amount || 0), 0))}</div><div class="s">${won.length}件</div></div></div>`; })()}
+    <div class="muted small" style="margin:-4px 0 14px">カードをドラッグしてステージを移動できます（スマホはタップして変更）。</div>
     <div class="kanban" style="grid-template-columns:repeat(${stages.length},minmax(200px,1fr))">${stages.map(([k, n]) => {
       const ds = S.deals.filter(d => d.stage === k).sort((a, b) => (a.expectedClose || '9999').localeCompare(b.expectedClose || '9999'));
       return `<div class="col" data-col="${k}"><div class="ch">${n}<span class="muted">${ds.length}</span><span class="sum">${yenShort(ds.reduce((s, d) => s + (+d.amount || 0), 0))}</span></div>${ds.map(dealCard).join('')}</div>`;
@@ -1566,7 +1755,7 @@ async function loadSample(silent) {
   if (ta) { await saveDeal({ sample: true, id: uid(), contactId: ta, title: '倉庫業務の自動化相談', amount: 1500000, stage: 'lead', expectedClose: addDays(t, 60), memo: '' }); const c = contactOf(ta); c.nextAction = { date: addDays(t, 2), text: 'お礼メール＋日程調整' }; await saveContact(c); }
   if (it) { await saveDeal({ sample: true, id: uid(), contactId: it, title: '見積・請求の電子化', amount: 800000, stage: 'nego', expectedClose: addDays(t, 10), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: it, type: 'visit', date: addDays(t, -70), title: '事務所訪問', body: '現場の紙運用をヒアリング' }); }
   if (wa) { await saveDeal({ sample: true, id: uid(), contactId: wa, title: '研修プログラム', amount: 450000, stage: 'meeting', expectedClose: addDays(t, 40), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: wa, type: 'email', date: addDays(t, -30), title: '講演資料の送付', body: '' }); }
-  if (!silent) { toast('サンプルデータを追加しました'); if (['dashboard', 'contacts'].includes(ui.route)) route(); }
+  if (!silent) { toast('サンプルデータを追加しました'); if (['home', 'dashboard', 'contacts'].includes(ui.route)) route(); }
 }
 const hasSample = () => S.contacts.some(c => c.sample);
 async function removeSamples() {
@@ -1588,10 +1777,8 @@ function bindNotice() { $$('[data-rmsample]').forEach(b => b.onclick = removeSam
 /* ---------- boot ---------- */
 applyTheme();
 await loadAll();
-// 初回はサンプルを入れて「何ができるか」を見せる（バナーからワンタップで削除可）
-if (!S.contacts.length && !S.deals.length && !LS.get('seeded', false)) { LS.set('seeded', true); await loadSample(true); }
 if (IN_ARTIFACT) resolveAISample().then(() => { refreshAIButton(); if (ui.route === 'data') route(); });
-if (!location.hash) { try { history.replaceState(null, '', '#dashboard'); } catch { } }
+if (!location.hash) { try { history.replaceState(null, '', '#home'); } catch { } }
 route();
 </script>
 </body>
