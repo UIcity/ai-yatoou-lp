@@ -348,6 +348,19 @@ details.more{margin-top:6px}
 .glog li{padding:6px 0;border-top:1px solid var(--line)}
 .glog li.ok b{color:var(--ok)}
 .glog li.ng b{color:var(--accent)}
+
+.gsync{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:600;color:var(--muted)}
+.gsync svg.i{width:14px;height:14px}
+.gsync.ok{color:var(--ok)}
+.gsync.run,.gsync.wait{color:var(--info)}
+.gsync.stop{color:var(--accent)}
+.gbadge-home{margin:4px 0 2px}
+.gbadge-home:empty{display:none}
+.gbadge-side{margin-bottom:8px}
+.gbadge-side .gsync{color:#c9c9d2}
+.gbadge-side .gsync.ok{color:#7fd6a2}
+.gbadge-side .gsync.stop{color:#ff8a94}
+.gbadge-side .btn{margin-top:4px}
 /* modal & toast */
 #modal[hidden]{display:none}
 #modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px}
@@ -375,7 +388,7 @@ details.more{margin-top:6px}
     <a class="nav" href="#companies" data-nav="companies"><svg class="i"><use href="#i-building"/></svg>会社</a>
     <a class="nav" href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
     <a class="nav" href="#data" data-nav="data"><svg class="i"><use href="#i-gear"/></svg>設定・データ</a>
-    <div class="foot">データはこの端末のブラウザ内に保存されます。「設定・データ」からGoogleスプレッドシート・ドライブへバックアップできます。</div>
+    <div class="foot"><div data-gbadge class="gbadge-side"></div>データはこの端末のブラウザ内に保存され、Googleと連携すると変更のたびに自動でスプレッドシート・ドライブにも保存されます。</div>
   </aside>
   <main id="view" tabindex="-1"></main>
 </div>
@@ -542,9 +555,9 @@ const S = { contacts: [], activities: [], deals: [] };
 const ui = { c: { q: '', stage: '', tag: '', sort: 'new' }, sel: new Set(), urls: [] };
 const upsert = (arr, v) => { const i = arr.findIndex(x => x.id === v.id); i < 0 ? arr.push(v) : (arr[i] = v); };
 async function loadAll() { [S.contacts, S.activities, S.deals] = await Promise.all(['contacts', 'activities', 'deals'].map(dbAll)); }
-async function saveContact(c) { c.updatedAt = Date.now(); c.createdAt ||= c.updatedAt; await dbPut('contacts', c); upsert(S.contacts, c); askPersist(); return c; }
-async function saveActivity(a) { a.createdAt ||= Date.now(); await dbPut('activities', a); upsert(S.activities, a); await touchContact(a.contactId, a.date); return a; }
-async function saveDeal(d) { d.updatedAt = Date.now(); d.createdAt ||= d.updatedAt; await dbPut('deals', d); upsert(S.deals, d); return d; }
+async function saveContact(c) { c.updatedAt = Date.now(); c.createdAt ||= c.updatedAt; await dbPut('contacts', c); upsert(S.contacts, c); askPersist(); markDirty(); return c; }
+async function saveActivity(a) { a.createdAt ||= Date.now(); await dbPut('activities', a); upsert(S.activities, a); await touchContact(a.contactId, a.date); markDirty(); return a; }
+async function saveDeal(d) { d.updatedAt = Date.now(); d.createdAt ||= d.updatedAt; await dbPut('deals', d); upsert(S.deals, d); markDirty(); return d; }
 async function touchContact(id, date) {
   const c = S.contacts.find(x => x.id === id); if (!c || !date) return;
   if (!c.lastContactAt || date > c.lastContactAt) { c.lastContactAt = date; await saveContact(c); }
@@ -555,7 +568,7 @@ async function deleteContact(id) {
   for (const a of S.activities.filter(a => a.contactId === id)) await dbDel('activities', a.id);
   S.activities = S.activities.filter(a => a.contactId !== id);
   for (const d of S.deals.filter(d => d.contactId === id)) { d.contactId = ''; d.company ||= c.company; await saveDeal(d); }
-  await dbDel('contacts', id); S.contacts = S.contacts.filter(x => x.id !== id);
+  await dbDel('contacts', id); S.contacts = S.contacts.filter(x => x.id !== id); markDirty();
 }
 let persistAsked = false;
 function askPersist() { if (persistAsked) return; persistAsked = true; navigator.storage?.persist?.().catch(() => { }); }
@@ -652,6 +665,7 @@ function renderHome() {
 
   view.innerHTML = `
   <div class="home-head"><div class="date">${now.getMonth() + 1}月${now.getDate()}日（${WD[now.getDay()]}）${LS.get('owner', '') ? '・' + esc(LS.get('owner', '')) + ' さん' : ''}</div>
+    <div data-gbadge class="gbadge-home">${syncBadgeHtml()}</div>
     <h1>${!cs.length ? '名刺を撮って、連絡もれをなくす' : todo ? `今日の連絡は ${todo} 件です` : '今日の連絡はすべて済んでいます'}</h1></div>
   ${noticeHtml()}
   <div class="finder">${icon('search')}<input id="hq" type="search" class="input big" placeholder="名前・会社・電話番号で探す" autocomplete="off" aria-label="連絡先を探す"><div id="hres" class="hres" hidden></div></div>
@@ -922,7 +936,7 @@ async function renderContact(id) {
     if (c.stage === 'new' && ['meeting', 'call', 'email', 'visit'].includes(fd.type)) { c.stage = 'approach'; await saveContact(c); }
     toast('記録しました'); renderContact(id);
   };
-  $$('[data-delact]').forEach(b => b.onclick = async () => { if (!await confirmBox('この活動履歴を削除しますか？', '削除', true)) return; await dbDel('activities', b.dataset.delact); S.activities = S.activities.filter(a => a.id !== b.dataset.delact); renderContact(id); });
+  $$('[data-delact]').forEach(b => b.onclick = async () => { if (!await confirmBox('この活動履歴を削除しますか？', '削除', true)) return; await dbDel('activities', b.dataset.delact); S.activities = S.activities.filter(a => a.id !== b.dataset.delact); markDirty(); renderContact(id); });
   $('#addDeal').onclick = () => dealModal({ contactId: id, company: c.company }, () => renderContact(id));
   $$('.deal-list [data-deal]').forEach(el => el.onclick = () => dealModal(S.deals.find(d => d.id === el.dataset.deal), () => renderContact(id)));
 }
@@ -1586,7 +1600,7 @@ function dealModal(d0, after) {
     if (isNew || prevStage !== v.stage) await moveDeal(d, v.stage); else await saveDeal(d);
     closeModal(); toast('保存しました'); after?.();
   };
-  $('#ddel', m)?.addEventListener('click', async () => { if (!await confirmBox('この商談を削除しますか？', '削除', true)) return; await dbDel('deals', d.id); S.deals = S.deals.filter(x => x.id !== d.id); toast('削除しました'); after?.(); });
+  $('#ddel', m)?.addEventListener('click', async () => { if (!await confirmBox('この商談を削除しますか？', '削除', true)) return; await dbDel('deals', d.id); S.deals = S.deals.filter(x => x.id !== d.id); markDirty(); toast('削除しました'); after?.(); });
 }
 
 /* ================= SETTINGS ================= */
@@ -1695,7 +1709,7 @@ async function importData(data) {
   if (!await confirmBox(`連絡先${data.contacts?.length || 0}件・商談${data.deals?.length || 0}件を復元します（同じIDのデータは上書き）。`, '復元する')) return;
   for (const im of data.images || []) { const blob = await (await fetch(im.dataUrl)).blob(); await dbPut('images', { id: im.id, blob }); }
   for (const s of ['contacts', 'activities', 'deals']) for (const v of data[s] || []) await dbPut(s, v);
-  await loadAll(); toast('復元しました');
+  await loadAll(); markDirty(); toast('復元しました');
 }
 const CSV_COLS = [['name', '氏名'], ['nameKana', 'ふりがな'], ['company', '会社名'], ['department', '部署'], ['title', '役職'], ['email', 'メール'], ['phone', '電話'], ['mobile', '携帯'], ['fax', 'FAX'], ['zip', '郵便番号'], ['address', '住所'], ['url', 'URL'], ['stage', 'ステージ'], ['tags', 'タグ'], ['metAt', '交換日'], ['metPlace', '交換場所'], ['owner', '担当者'], ['naDate', '次回アクション日'], ['naText', '次回アクション'], ['lastContactAt', '最終接触日'], ['memo', 'メモ']];
 function toCSV(cs) {
@@ -1856,7 +1870,7 @@ async function gShrink(blob, maxBytes) { // ファイル渡しが使えない環
 async function gImages(mcp, folderId, onp) {
   const lt = await mcp.listTools().catch(() => null); const fileArgs = !!lt?.fileArgs;
   const todo = [];
-  for (const c of S.contacts) for (const side of ['front', 'back']) { const iid = c.images?.[side]; if (iid && !c.driveImages?.[iid]) todo.push([c, side, iid]); }
+  for (const c of S.contacts.filter(c => !c.sample)) for (const side of ['front', 'back']) { const iid = c.images?.[side]; if (iid && !c.driveImages?.[iid]) todo.push([c, side, iid]); }
   let done = 0;
   for (const [c, side, iid] of todo) {
     onp(`名刺画像をドライブに保存中… ${done + 1}/${todo.length}`, .15 + .6 * done / todo.length);
@@ -1869,7 +1883,7 @@ async function gImages(mcp, folderId, onp) {
       if (!f?.id) throw new Error('名刺画像を保存できませんでした');
       const cur = contactOf(c.id) || c; // 途中で編集されていても最新に書き込む
       cur.driveImages = { ...(cur.driveImages || {}), [iid]: f.viewUrl || `https://drive.google.com/file/d/${f.id}/view` };
-      await saveContact(cur);
+      await dbPut('contacts', cur); upsert(S.contacts, cur);
     }
     done++;
   }
@@ -1884,11 +1898,11 @@ function gRows() {
   const nameOf = id => contactOf(id)?.name || '', coOf = id => contactOf(id)?.company || '';
   const img = (c, k) => (c.images?.[k] && c.driveImages?.[c.images[k]]) || '';
   const contacts = [[...CSV_COLS.map(c => c[1]), '名刺画像（表）', '名刺画像（裏）', '登録日時', 'ID'],
-    ...[...S.contacts].sort((a, b) => a.createdAt - b.createdAt).map(c => [...CSV_COLS.map(([k]) => k === 'stage' ? stageName(CONTACT_STAGES, c.stage) : k === 'tags' ? (c.tags || []).join(' ') : k === 'naDate' ? c.nextAction?.date : k === 'naText' ? c.nextAction?.text : c[k]), img(c, 'front'), img(c, 'back'), new Date(c.createdAt).toLocaleString('ja-JP'), c.id])];
+    ...S.contacts.filter(c => !c.sample).sort((a, b) => a.createdAt - b.createdAt).map(c => [...CSV_COLS.map(([k]) => k === 'stage' ? stageName(CONTACT_STAGES, c.stage) : k === 'tags' ? (c.tags || []).join(' ') : k === 'naDate' ? c.nextAction?.date : k === 'naText' ? c.nextAction?.text : c[k]), img(c, 'front'), img(c, 'back'), new Date(c.createdAt).toLocaleString('ja-JP'), c.id])];
   const acts = [['日付', '種類', '件名', '内容', '氏名', '会社', '記録した人', '連絡先ID', 'ID'],
-    ...[...S.activities].sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).map(a => [a.date, stageName(ACT_TYPES, a.type), a.title, a.body, nameOf(a.contactId), coOf(a.contactId), a.by, a.contactId, a.id])];
+    ...S.activities.filter(a => !a.sample).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).map(a => [a.date, stageName(ACT_TYPES, a.type), a.title, a.body, nameOf(a.contactId), coOf(a.contactId), a.by, a.contactId, a.id])];
   const deals = [['商談名', '相手', '会社', '金額', 'ステージ', '受注予定日', '受注・失注日', 'メモ', '連絡先ID', 'ID'],
-    ...S.deals.map(d => [d.title, nameOf(d.contactId), coOf(d.contactId) || d.company, +d.amount || 0, stageName(DEAL_STAGES, d.stage), d.expectedClose, d.closedAt, d.memo, d.contactId, d.id])];
+    ...S.deals.filter(d => !d.sample).map(d => [d.title, nameOf(d.contactId), coOf(d.contactId) || d.company, +d.amount || 0, stageName(DEAL_STAGES, d.stage), d.expectedClose, d.closedAt, d.memo, d.contactId, d.id])];
   return { contacts, acts, deals };
 }
 async function backupToGoogle({ auto = false } = {}) {
@@ -1897,8 +1911,9 @@ async function backupToGoogle({ auto = false } = {}) {
   if (!mcp) { if (!auto) toast('この表示ではGoogleにバックアップできません（Claudeにログインし、Google Drive と Google Sheets を接続すると使えます）', true); return; }
   gState.running = true;
   const onp = (msg, p) => { gState.msg = msg; gState.p = p; const m = $('#gMsg'), b = $('#gBar'); if (m) m.textContent = msg; if (b) b.style.width = Math.round(p * 100) + '%'; const box = $('#gProg'); if (box) box.hidden = false; const btn = $('#gRun'); if (btn) btn.disabled = true; };
-  const started = new Date(); let sheetId = null, newImgs = 0;
-  const log = { at: started.toISOString(), auto, ok: false, contacts: S.contacts.length, acts: S.activities.length, deals: S.deals.length, imgs: 0, msg: '' };
+  const started = new Date(); let sheetId = null, newImgs = 0; const dirtyAt = G.get('dirty'); updateSyncBadge();
+  const real = gReal();
+  const log = { at: started.toISOString(), auto, ok: false, contacts: real.contacts, acts: real.acts, deals: real.deals, imgs: 0, msg: '', code: '' };
   try {
     onp('Googleドライブの保存先を確認中…', .05);
     const root = await gFolder(mcp, 'rootId', G_ROOT, null);
@@ -1913,36 +1928,92 @@ async function backupToGoogle({ auto = false } = {}) {
     await gWriteTab(mcp, sheetId, '商談', R.deals);
     Object.assign(log, { ok: true, imgs: newImgs });
   } catch (e) {
-    console.error(e); log.msg = e.message || String(e);
+    console.error(e); log.msg = e.message || String(e); log.code = e.code || '';
   }
   const totalImgs = S.contacts.reduce((n, c) => n + Object.keys(c.driveImages || {}).length, 0);
   if (sheetId) { // 失敗も含めて履歴シートに残す
     try { await gCall(mcp, G_SHEETS, 'append_values', { spreadsheetId: sheetId, range: `'バックアップ履歴'!A1`, values: [[started.toLocaleString('ja-JP'), log.ok ? '成功' : '失敗', log.contacts, log.acts, log.deals, newImgs, totalImgs, auto ? '自動' : '手動', LS.get('owner', ''), log.msg].map(gCell)] }); } catch { }
   }
   const hist = G.get('log', []); hist.unshift(log); G.set('log', hist.slice(0, 30));
-  if (log.ok) { G.set('last', log.at); if (G.get('auto') === null) G.set('auto', true); }
   gState.running = false;
-  if (log.ok) toast(`Googleにバックアップしました（連絡先${log.contacts}件・新しい画像${newImgs}枚）`);
-  else toast(log.msg || 'バックアップに失敗しました', true);
-  if (['data', 'home'].includes(ui.route)) route();
+  if (log.ok) {
+    const first = !G.get('last');
+    G.set('last', log.at); G.set('lastCount', real.contacts); G.set('block', null); G.set('retry', 0);
+    if (G.get('dirty') === dirtyAt) G.set('dirty', null); else scheduleSync(5000); // 保存中に変更があればもう一度
+    if (!auto || first) toast(first ? 'Googleと連携しました。これから先は変更のたびに自動で保存します' : `Googleに保存しました（連絡先${log.contacts}件・新しい画像${newImgs}枚）`);
+  } else if (G_STOP_CODES.includes(log.code)) {
+    G.set('block', log.code); // 許可や接続が必要な失敗では自動の再試行を止める（勝手に何度も確認画面を出さない）
+    toast(log.msg, true);
+  } else {
+    if (!auto) toast(log.msg || '保存に失敗しました', true);
+    const n = (G.get('retry') || 0) + 1; G.set('retry', n);
+    if (n <= 3) scheduleSync(n * 5 * 60e3); // 一時的な失敗は 5分→10分→15分後に再試行
+  }
+  updateSyncBadge();
+  if (['data', 'home'].includes(ui.route) && !$('#modal:not([hidden])') && !$('#hq:focus')) route();
 }
+/* ---------- 自動連携（変更のたびに保存） ---------- */
+const G_STOP_CODES = ['server_not_connected', 'needs_reauth', 'selection_required', 'not_in_manifest', 'approval_required', 'consent_required', 'blocked_by_policy', 'not_granted', 'capability_disabled'];
+let gTimer = null;
+const gReal = () => ({ contacts: S.contacts.filter(c => !c.sample).length, acts: S.activities.filter(a => !a.sample).length, deals: S.deals.filter(d => !d.sample).length });
+const gLinked = () => !!G.get('last');
+const gAutoOn = () => G.get('auto') !== false;
+function markDirty() { if (!IN_ARTIFACT) return; G.set('dirty', Date.now()); scheduleSync(); }
+function scheduleSync(delay = 15000) {
+  updateSyncBadge();
+  if (!ui.gAvail || !gLinked() || !gAutoOn() || G.get('block')) return;
+  clearTimeout(gTimer); gTimer = setTimeout(runAutoSync, delay);
+}
+async function runAutoSync() {
+  if (gState.running) return scheduleSync(10000);
+  if (!G.get('dirty')) return updateSyncBadge();
+  const was = G.get('lastCount') || 0, now = gReal().contacts;
+  if (was >= 4 && now < was * 0.5) { G.set('block', 'drop'); updateSyncBadge(); return; } // 大量削除をそのまま上書きしない
+  await backupToGoogle({ auto: true });
+}
+function syncState() {
+  if (!IN_ARTIFACT || !ui.gAvail) return null;
+  if (gState.running) return { k: 'run', t: 'Googleに保存中…' };
+  const b = G.get('block');
+  if (b === 'drop') return { k: 'stop', t: '連絡先が大きく減ったため、自動保存を止めています', btn: '確認して保存' };
+  if (b) return { k: 'stop', t: 'Google連携が止まっています', btn: 'もう一度つなぐ' };
+  if (!gLinked()) return gReal().contacts ? { k: 'off', t: 'Googleと未連携', btn: 'Googleと連携する' } : null;
+  if (!gAutoOn()) return { k: 'off', t: '自動保存はオフです', btn: '今すぐ保存' };
+  if (G.get('dirty')) return { k: 'wait', t: '変更をGoogleに保存待ち' };
+  const l = new Date(G.get('last'));
+  return { k: 'ok', t: `Googleに保存済み ${l.toDateString() === new Date().toDateString() ? l.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : l.toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}` };
+}
+function syncBadgeHtml() {
+  const st = syncState(); if (!st) return '';
+  return `<span class="gsync ${st.k}">${st.k === 'ok' ? icon('check') : ''}<span>${esc(st.t)}</span>${st.btn ? `<button type="button" class="btn sm ${st.k === 'stop' ? 'primary' : 'dark'}" data-gsync>${esc(st.btn)}</button>` : ''}</span>`;
+}
+function updateSyncBadge() {
+  $$('[data-gbadge]').forEach(el => { el.innerHTML = syncBadgeHtml(); });
+  $$('[data-gsync]').forEach(b => b.onclick = async () => {
+    if (G.get('block') === 'drop' && !await confirmBox(`連絡先が ${G.get('lastCount')}件 から ${gReal().contacts}件 に減っています。この内容でGoogleのスプレッドシートを上書きしますか？（ドライブの名刺画像は消えません）`, '上書きして保存', true)) return;
+    G.set('block', null); b.disabled = true; backupToGoogle();
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && G.get('dirty') && gLinked() && gAutoOn() && !G.get('block') && ui.gAvail) runAutoSync(); });
 function gSince() { const l = G.get('last'); return l ? Math.floor((Date.now() - new Date(l)) / 864e5) : null; }
 function gPanelHtml() {
   const hist = G.get('log', []); const last = G.get('last');
-  return `<section class="panel" id="gPanel"><h2>${icon('upload')}Googleにバックアップ</h2>
-    <p class="small muted" style="margin-top:0">連絡先・活動履歴・商談をあなたのGoogleスプレッドシートに、名刺画像をGoogleドライブに保存し、実行ごとの記録を「バックアップ履歴」シートに残します。保存先: マイドライブ／${G_ROOT}（この端末のシート名: ${esc(gSheetTitle())}）</p>
-    <div class="gstat ${last ? '' : 'none'}">${last ? `前回: <b>${new Date(last).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b>（${gSince() === 0 ? '今日' : gSince() + '日前'}）` : 'まだバックアップしていません'}</div>
+  return `<section class="panel" id="gPanel"><h2>${icon('upload')}Google連携（自動保存）</h2>
+    <p class="small muted" style="margin-top:0">一度つなぐと、名刺の登録・記録・編集のたびに自動で、連絡先・活動履歴・商談をあなたのGoogleスプレッドシートに、名刺画像をGoogleドライブに保存します。保存のたびに「バックアップ履歴」シートに記録が残ります。保存先: マイドライブ／${G_ROOT}（この端末のシート名: ${esc(gSheetTitle())}）</p>
+    <div data-gbadge>${syncBadgeHtml()}</div>
+    <div class="gstat ${last ? '' : 'none'}" style="margin-top:10px">${last ? `最後に保存: <b>${new Date(last).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b>（${gSince() === 0 ? '今日' : gSince() + '日前'}）` : 'まだ連携していません'}</div>
     ${G.get('sheetUrl') || G.get('rootIdUrl') ? `<div class="row-flex small" style="margin:10px 0">${G.get('sheetUrl') ? `<a class="chip" href="${esc(G.get('sheetUrl'))}" target="_blank" rel="noopener">スプレッドシートを開く</a>` : ''}${G.get('imgIdUrl') ? `<a class="chip" href="${esc(G.get('imgIdUrl'))}" target="_blank" rel="noopener">名刺画像フォルダを開く</a>` : ''}</div>` : ''}
-    <div class="row-flex" style="margin-top:10px"><button class="btn primary" id="gRun" ${gState.running ? 'disabled' : ''}>今すぐバックアップ</button>
-      <label class="row-flex small"><input type="checkbox" id="gAuto" ${G.get('auto') ? 'checked' : ''} style="accent-color:var(--accent)">アプリを開いたとき1日1回自動で行う</label></div>
+    <div class="row-flex" style="margin-top:10px"><button class="btn ${last ? '' : 'primary'}" id="gRun" ${gState.running ? 'disabled' : ''}>${last ? '今すぐ保存' : 'Googleと連携する'}</button>
+      <label class="row-flex small"><input type="checkbox" id="gAuto" ${gAutoOn() ? 'checked' : ''} style="accent-color:var(--accent)">変更があったら自動でGoogleに保存する</label></div>
     <div id="gProg" class="readst" style="margin-top:10px" ${gState.running ? '' : 'hidden'}><span id="gMsg">${esc(gState.msg)}</span><div class="progress"><i id="gBar" style="width:${Math.round(gState.p * 100)}%"></i></div></div>
     ${hist.length ? `<details class="later" style="margin-top:12px"><summary>この端末での実行記録（${hist.length}件）</summary><ul class="glog">${hist.slice(0, 10).map(h => `<li class="${h.ok ? 'ok' : 'ng'}"><b>${h.ok ? '成功' : '失敗'}</b> ${new Date(h.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${h.auto ? '（自動）' : ''} — 連絡先${h.contacts}件・画像+${h.imgs}${h.msg ? `<div class="small">${esc(h.msg)}</div>` : ''}</li>`).join('')}</ul></details>` : ''}
-    <p class="small muted" style="margin:10px 0 0">初回は Google Drive と Google Sheets の利用許可を確認する画面が出ます。Claudeにログインしていない場合や、コネクタが未接続の場合は使えません。</p>
+    <p class="small muted" style="margin:10px 0 0">初回は Google Drive と Google Sheets の利用許可を確認する画面が出ます。Claudeにログインしていない場合や、コネクタが未接続の場合は使えません。連絡先が半分以下に減ったとき（誤って削除した場合など）は、Google側のデータを守るため自動保存を止めて確認を求めます。</p>
   </section>`;
 }
 function bindGPanel() {
-  $('#gRun')?.addEventListener('click', () => backupToGoogle());
-  $('#gAuto')?.addEventListener('change', e => G.set('auto', e.target.checked));
+  $('#gRun')?.addEventListener('click', () => { G.set('block', null); backupToGoogle(); });
+  $('#gAuto')?.addEventListener('change', e => { G.set('auto', e.target.checked); if (e.target.checked) scheduleSync(1000); updateSyncBadge(); });
+  updateSyncBadge();
 }
 
 /* ---------- sample data（架空） ---------- */
@@ -1988,11 +2059,11 @@ async function removeSamples() {
 function noticeHtml() {
   const parts = [];
   if (ui.memOnly) parts.push(`<div class="alert err" style="margin-bottom:12px">このブラウザではデータを保存できません（プライベートモード等）。ページを閉じると内容は消えます。</div>`);
-  if (ui.gAvail && !gState.running && S.contacts.some(c => !c.sample) && (gSince() === null || gSince() >= 7)) parts.push(`<div class="alert row-flex" style="margin-bottom:12px"><span style="flex:1;min-width:200px">${gSince() === null ? 'まだGoogleにバックアップしていません。' : `最後のバックアップから${gSince()}日たっています。`}データはこの端末にしかないため、Googleにも保存しておきましょう。</span><button class="btn sm dark" data-gbackup>今すぐバックアップ</button></div>`);
+  if (ui.gAvail && !gLinked() && gReal().contacts) parts.push(`<div class="alert info row-flex" style="margin-bottom:12px"><span style="flex:1;min-width:200px"><b>Googleと連携しましょう。</b>一度つなぐと、名刺の登録や記録のたびに自動でスプレッドシートとドライブに保存されます。</span><button class="btn sm dark" data-gsync>Googleと連携する</button></div>`);
   if (hasSample()) parts.push(`<div class="alert info row-flex" style="margin-bottom:16px"><span style="flex:1;min-width:200px">いま表示しているのは<b>架空のサンプルデータ</b>です。自分の名刺を登録する前に消せます。</span><button class="btn sm dark" data-rmsample>サンプルを消して始める</button></div>`);
   return parts.join('');
 }
-function bindNotice() { $$('[data-rmsample]').forEach(b => b.onclick = removeSamples); $$('[data-gbackup]').forEach(b => b.onclick = () => { b.disabled = true; b.textContent = 'バックアップ中…'; backupToGoogle(); }); }
+function bindNotice() { $$('[data-rmsample]').forEach(b => b.onclick = removeSamples); updateSyncBadge(); }
 
 /* ---------- boot ---------- */
 applyTheme();
@@ -2000,11 +2071,14 @@ await loadAll();
 if (IN_ARTIFACT) resolveAISample().then(() => { refreshAIButton(); if (ui.route === 'data') route(); });
 if (IN_ARTIFACT) {
   ui.gAvail = !!(await Promise.race([cap('mcp'), new Promise(r => setTimeout(() => r(null), 1500))]));
+  G.set('retry', 0);
   cap('mcp').then(m => {
     const was = ui.gAvail; ui.gAvail = !!m;
     if (m && !was && ['data', 'home'].includes(ui.route)) route();
+    if (!m) return;
     const last = G.get('last');
-    if (m && G.get('auto') && S.contacts.length && (!last || Date.now() - new Date(last) > 20 * 36e5)) setTimeout(() => backupToGoogle({ auto: true }), 4000);
+    if (gLinked() && (G.get('dirty') || Date.now() - new Date(last) > 20 * 36e5)) { if (!G.get('dirty')) G.set('dirty', Date.now()); scheduleSync(4000); }
+    updateSyncBadge();
   });
 }
 if (!location.hash) { try { history.replaceState(null, '', '#home'); } catch { } }
