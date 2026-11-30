@@ -361,6 +361,12 @@ details.more{margin-top:6px}
 .gbadge-side .gsync.ok{color:#7fd6a2}
 .gbadge-side .gsync.stop{color:#ff8a94}
 .gbadge-side .btn{margin-top:4px}
+
+.help details{border-top:1px solid var(--line)}
+.help details:first-of-type{border-top:0}
+.help summary{cursor:pointer;font-weight:600;font-size:14px;padding:10px 0}
+.help ol,.help ul{margin:0 0 12px;padding-left:1.3em;display:grid;gap:8px;font-size:13.5px}
+.help li b{font-weight:700}
 /* modal & toast */
 #modal[hidden]{display:none}
 #modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px}
@@ -388,7 +394,7 @@ details.more{margin-top:6px}
     <a class="nav" href="#companies" data-nav="companies"><svg class="i"><use href="#i-building"/></svg>会社</a>
     <a class="nav" href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
     <a class="nav" href="#data" data-nav="data"><svg class="i"><use href="#i-gear"/></svg>設定・データ</a>
-    <div class="foot"><div data-gbadge class="gbadge-side"></div>Googleと連携すると、このアプリのデータが変更のたびにスプレッドシート・ドライブへ自動で送られます（アプリ → Google の一方向）。</div>
+    <div class="foot"><div data-gbadge class="gbadge-side"></div></div>
   </aside>
   <main id="view" tabindex="-1"></main>
 </div>
@@ -666,26 +672,22 @@ function renderHome() {
   view.innerHTML = `
   <div class="home-head"><div class="date">${now.getMonth() + 1}月${now.getDate()}日（${WD[now.getDay()]}）${LS.get('owner', '') ? '・' + esc(LS.get('owner', '')) + ' さん' : ''}</div>
     <div data-gbadge class="gbadge-home">${syncBadgeHtml()}</div>
-    <h1>${!cs.length ? '名刺を撮って、連絡もれをなくす' : todo ? `今日の連絡は ${todo} 件です` : '今日の連絡はすべて済んでいます'}</h1></div>
+    <h1>${!cs.length ? 'まだ名刺がありません' : todo ? `今日の連絡は ${todo} 件です` : '今日の連絡はすべて済んでいます'}</h1></div>
   ${noticeHtml()}
   <div class="finder">${icon('search')}<input id="hq" type="search" class="input big" placeholder="名前・会社・電話番号で探す" autocomplete="off" aria-label="連絡先を探す"><div id="hres" class="hres" hidden></div></div>
   <div class="quick">
-    <label class="qbtn main">${icon('camera')}<span><b>名刺を撮る</b><small>撮るだけで自動で読み取ります</small></span><input type="file" accept="image/*" capture="environment" hidden data-quick></label>
-    <label class="qbtn">${icon('upload')}<span><b>写真から登録</b><small>撮影済みの画像を選ぶ</small></span><input type="file" accept="image/*" hidden data-quick></label>
-    <a class="qbtn" href="#scan">${icon('edit')}<span><b>手で入力</b><small>名刺が手元にないとき</small></span></a>
+    <label class="qbtn main">${icon('camera')}<span><b>名刺を撮る</b></span><input type="file" accept="image/*" capture="environment" hidden data-quick></label>
+    <label class="qbtn">${icon('upload')}<span><b>写真から登録</b></span><input type="file" accept="image/*" hidden data-quick></label>
+    <a class="qbtn" href="#scan">${icon('edit')}<span><b>手で入力</b></span></a>
   </div>
-  ${!cs.length ? `<section class="panel start"><h2>使い方</h2><ol>
-      <li><b>名刺をもらったら、その場で撮る</b><span>氏名・会社・連絡先を自動で読み取ります。続けて何枚でも撮れます。</span></li>
-      <li><b>お礼連絡の予定が自動で入る</b><span>登録時に「明日お礼連絡」が予定に入ります（変更・なしも選べます）。</span></li>
-      <li><b>毎日このホームに「今日の連絡」が並ぶ</b><span>連絡したら「記録」。結果をひとこと残して、次の予定を選ぶだけです。</span></li>
-    </ol></section>` : `
+  ${!cs.length ? '' : `
   <div class="home-grid">
     <div class="stack">
-      <section class="panel"><h2>今日の連絡 <span class="cnt ${due.length ? '' : 'zero'}">${due.length}</span><span class="sp"></span><small>期限切れを含む</small></h2>
+      <section class="panel"><h2>今日の連絡 <span class="cnt ${due.length ? '' : 'zero'}">${due.length}</span></h2>
         ${due.length ? `<ul class="todo">${due.map(c => todoRow(c, t, 'due')).join('')}</ul>` : `<div class="calm">${icon('check')}今日が期限の連絡はありません。</div>`}
         ${upcoming.length ? `<details class="later"><summary>この先7日の予定（${upcoming.length}件）</summary><ul class="todo">${upcoming.map(c => todoRow(c, t, 'up')).join('')}</ul></details>` : ''}
       </section>
-      ${pending.length ? `<section class="panel"><h2>まだ連絡していない人 <span class="cnt">${pending.length}</span><span class="sp"></span><small>名刺交換から2週間以内・予定なし</small></h2>
+      ${pending.length ? `<section class="panel"><h2>まだ連絡していない人 <span class="cnt">${pending.length}</span></h2>
         <ul class="todo">${pending.map(c => todoRow(c, t, 'pending')).join('')}</ul></section>` : ''}
     </div>
     <section class="panel"><h2>最近もらった名刺<span class="sp"></span><a class="btn sm ghost" href="#contacts">すべて見る</a></h2>
@@ -1000,7 +1002,7 @@ async function renderScan(editId) {
     if (k === 'back') {
       const row = $('#backRow'); const s = st.back;
       row.innerHTML = s ? `<span class="muted">裏面:</span><span class="backthumb"></span><button type="button" class="btn sm ghost" data-rot-back>${icon('rotate')}回転</button><button type="button" class="btn sm ghost" data-rm-back>${icon('trash')}外す</button>`
-        : `<span class="muted">裏面にも情報がある場合</span>${pickHtml('back', false)}`;
+        : `<span class="muted">裏面</span>${pickHtml('back', false)}`;
       if (s) { const cv = drawScaled(s.img, 200, s.rot); $('.backthumb', row).appendChild(cv); $('[data-rot-back]', row).onclick = () => { s.rot = (s.rot + 90) % 360; s.changed = true; drawSlot('back'); }; $('[data-rm-back]', row).onclick = () => { st.back = null; st.backRemoved = true; drawSlot('back'); }; }
       $$('[data-file]', row).forEach(i => i.onchange = () => i.files[0] && setImage('back', i.files[0]));
       return;
@@ -1008,7 +1010,7 @@ async function renderScan(editId) {
     const el = $('[data-slot="front"]'); const s = st.front;
     el.classList.toggle('has', !!s);
     if (!s) {
-      el.innerHTML = `<div class="pick"><div><b>名刺の表面</b><div class="muted small">明るい場所で、名刺が画面いっぱいになるように</div></div><div class="row-flex">${pickHtml('front', true)}</div><div class="muted small" style="font-size:11px">パソコンでは画像のドラッグ＆ドロップ・貼り付けもできます</div></div>`;
+      el.innerHTML = `<div class="pick"><b>名刺の表面</b><div class="row-flex">${pickHtml('front', true)}</div></div>`;
       $$('[data-file]', el).forEach(i => i.onchange = () => i.files[0] && setImage('front', i.files[0]));
     } else {
       el.innerHTML = '';
@@ -1165,9 +1167,9 @@ function showSaved(c, merged, followDate) {
   <section class="panel saved">
     <div class="ok">${icon('check')}</div>
     <h1>${esc(c.name || c.company)} さんを${merged ? '既存の連絡先に統合' : '登録'}しました</h1>
-    <p class="muted">${esc([c.company, c.title].filter(Boolean).join('・'))}${followDate ? `<br>${followDate === today() ? '今日' : shortDate(followDate)} にお礼・初回連絡の予定を入れました。ホームの「今日の連絡」に出ます。` : ''}</p>
+    <p class="muted">${esc([c.company, c.title].filter(Boolean).join('・'))}${followDate ? `<br>${followDate === today() ? '今日' : shortDate(followDate)} にお礼・初回連絡の予定を入れました。` : ''}</p>
     <div class="quick one">
-      <label class="qbtn main">${icon('camera')}<span><b>次の名刺を撮る</b><small>${b.place ? `会った場所「${esc(b.place)}」を引き継ぎます` : '続けて登録できます'}</small></span><input type="file" accept="image/*" capture="environment" hidden data-quick></label>
+      <label class="qbtn main">${icon('camera')}<span><b>次の名刺を撮る</b>${b.place ? `<small>会った場所: ${esc(b.place)}</small>` : ''}</span><input type="file" accept="image/*" capture="environment" hidden data-quick></label>
     </div>
     <div class="row-flex" style="justify-content:center">
       <label class="btn">${icon('upload')}写真から選ぶ<input type="file" accept="image/*" hidden data-quick></label>
@@ -1536,7 +1538,6 @@ function renderDeals() {
     ${(() => { const t = today(), month = t.slice(0, 7); const open = S.deals.filter(d => !['won', 'lost'].includes(d.stage)); const won = S.deals.filter(d => d.stage === 'won' && (d.closedAt || '').startsWith(month));
       const w = open.reduce((s, d) => s + (+d.amount || 0) * (DEAL_STAGES.find(x => x[0] === d.stage)?.[2] || 0) / 100, 0);
       return `<div class="grid g3" style="margin:-4px 0 14px"><div class="panel kpi"><div class="l">進行中</div><div class="v">${yenShort(open.reduce((s, d) => s + (+d.amount || 0), 0))}</div><div class="s">${open.length}件</div></div><div class="panel kpi"><div class="l">確度で見込んだ金額</div><div class="v">${yenShort(w)}</div><div class="s">金額×ステージの確度</div></div><div class="panel kpi"><div class="l">今月の受注</div><div class="v">${yenShort(won.reduce((s, d) => s + (+d.amount || 0), 0))}</div><div class="s">${won.length}件</div></div></div>`; })()}
-    <div class="muted small" style="margin:-4px 0 14px">カードをドラッグしてステージを移動できます（スマホはタップして変更）。</div>
     <div class="kanban" style="grid-template-columns:repeat(${stages.length},minmax(200px,1fr))">${stages.map(([k, n]) => {
       const ds = S.deals.filter(d => d.stage === k).sort((a, b) => (a.expectedClose || '9999').localeCompare(b.expectedClose || '9999'));
       return `<div class="col" data-col="${k}"><div class="ch">${n}<span class="muted">${ds.length}</span><span class="sum">${yenShort(ds.reduce((s, d) => s + (+d.amount || 0), 0))}</span></div>${ds.map(dealCard).join('')}</div>`;
@@ -1613,6 +1614,33 @@ async function renderSettings() {
   <div class="page-head"><h1>設定・データ</h1></div>
   <div class="grid g2" style="align-items:start">
     <div class="stack">
+      <section class="panel help"><h2>使い方</h2>
+        <details open><summary>毎日の流れ</summary><ol>
+          <li><b>名刺をもらったら、その場で撮る。</b>氏名・会社・連絡先を自動で読み取ります。保存後すぐ次の名刺を撮れ、会った場所は次の名刺に引き継がれます。</li>
+          <li><b>お礼連絡の予定が自動で入る。</b>登録時に「明日」が選ばれています（今日・3日後・1週間後・しない も選べます）。</li>
+          <li><b>ホームの「今日の連絡」をこなす。</b>期限切れも含めて並びます。連絡したら「記録」で結果をひとこと残し、次の予定を選びます。「明日へ」で1日先に回せます。</li>
+        </ol></details>
+        <details><summary>ホームの見かた</summary><ul>
+          <li><b>今日の連絡</b>: 次の予定が今日まで（期限切れを含む）の人。この先7日の予定はその下に折りたたまれています。</li>
+          <li><b>まだ連絡していない人</b>: 名刺交換から2週間以内で、予定も連絡記録もない人。「不要」で一覧から外せます。</li>
+          <li><b>検索</b>: 名前・会社・メール・タグのほか、電話番号の一部（3桁以上）でも探せます。</li>
+        </ul></details>
+        <details><summary>名刺をきれいに読み取るコツ</summary><ul>
+          <li>明るい場所で、名刺が画面いっぱいになるように正面から撮る。</li>
+          <li>向きがずれたら画像の回転ボタンで直すと、自動で読み直します。裏面にも情報があれば裏面も撮れます。</li>
+          <li>パソコンでは画像のドラッグ＆ドロップや貼り付けでも登録できます。</li>
+          <li>読み取り結果は保存前に確認し、違うところだけ直してください。</li>
+        </ul></details>
+        <details><summary>商談の管理</summary><ul>
+          <li>商談画面のカードはドラッグでステージを移動できます（スマホはカードをタップして変更）。</li>
+          <li>「受注」にすると、相手の連絡先が自動で「顧客」になります。</li>
+        </ul></details>
+        <details><summary>データの保存とGoogle連携</summary><ul>
+          <li>データはこのアプリ（使っているブラウザ）の中に保存されます。</li>
+          <li>Googleと連携すると、変更のたびにアプリからGoogleのスプレッドシートとドライブへ自動で送ります（アプリ → Google の一方向）。画面上部に「保存済み／保存待ち／止まっています」が表示されます。</li>
+          <li>連携できない環境では「ファイルに書き出す」「文字でコピー」でバックアップしてください。</li>
+        </ul></details>
+      </section>
       <section class="panel"><h2>基本設定</h2>
         <div class="form-grid">
           <label class="f"><span>自分の名前（担当者の初期値）</span><input class="input" id="owner" value="${esc(LS.get('owner', ''))}"></label>
@@ -2030,7 +2058,6 @@ async function purgeOldSamples() {
 function noticeHtml() {
   const parts = [];
   if (ui.memOnly) parts.push(`<div class="alert err" style="margin-bottom:12px">このブラウザではデータを保存できません（プライベートモード等）。ページを閉じると内容は消えます。</div>`);
-  if (ui.gAvail && !gLinked() && gReal().contacts) parts.push(`<div class="alert info row-flex" style="margin-bottom:12px"><span style="flex:1;min-width:200px"><b>Googleと連携しましょう。</b>一度つなぐと、名刺の登録や記録のたびに、このアプリからGoogleのスプレッドシートとドライブへ自動で送られます。</span><button class="btn sm dark" data-gsync>Googleと連携する</button></div>`);
   return parts.join('');
 }
 function bindNotice() { updateSyncBadge(); }
