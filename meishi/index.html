@@ -678,7 +678,7 @@ function renderHome() {
       <li><b>名刺をもらったら、その場で撮る</b><span>氏名・会社・連絡先を自動で読み取ります。続けて何枚でも撮れます。</span></li>
       <li><b>お礼連絡の予定が自動で入る</b><span>登録時に「明日お礼連絡」が予定に入ります（変更・なしも選べます）。</span></li>
       <li><b>毎日このホームに「今日の連絡」が並ぶ</b><span>連絡したら「記録」。結果をひとこと残して、次の予定を選ぶだけです。</span></li>
-    </ol><button class="btn" id="sample">サンプルデータで試してみる</button></section>` : `
+    </ol></section>` : `
   <div class="home-grid">
     <div class="stack">
       <section class="panel"><h2>今日の連絡 <span class="cnt ${due.length ? '' : 'zero'}">${due.length}</span><span class="sp"></span><small>期限切れを含む</small></h2>
@@ -694,7 +694,6 @@ function renderHome() {
   </div>`}`;
 
   bindNotice(); bindCopy();
-  $('#sample')?.addEventListener('click', () => loadSample());
   const hq = $('#hq'), hres = $('#hres');
   const search = () => {
     const q = hq.value.trim().normalize('NFKC').toLowerCase(); const qd = q.replace(/\D/g, '');
@@ -1649,7 +1648,7 @@ async function renderSettings() {
         ${est ? `<dt>使用量</dt><dd>${(est.usage / 1048576).toFixed(1)} MB${est.quota ? ` ／ 上限目安 ${(est.quota / 1073741824).toFixed(1)} GB` : ''}</dd>` : ''}
         <dt>永続化</dt><dd>${persisted ? '✓ 有効（自動削除されにくい状態）' : '未許可（ブラウザが容量不足時に削除する可能性あり）'}</dd></dl>
         <hr class="sep">
-        <div class="row-flex"><button class="btn" id="sample">サンプルデータを追加</button>${hasSample() ? '<button class="btn" id="rmSample">サンプルを削除</button>' : ''}<span class="sp"></span><button class="btn ghost danger" id="wipe">${icon('trash')}全データを削除</button></div>
+        <div class="row-flex"><span class="sp"></span><button class="btn ghost danger" id="wipe">${icon('trash')}全データを削除</button></div>
       </section>
     </div>
   </div>`;
@@ -1666,8 +1665,6 @@ async function renderSettings() {
   $('#exVcf').onclick = () => download(`名刺CRM_${today()}.vcf`, toVCard(S.contacts), 'text/vcard');
   $('#imJson').onchange = async e => { const f = e.target.files[0]; if (f) { await importJSON(f); renderSettings(); } };
   $('#imCsv').onchange = async e => { const f = e.target.files[0]; if (f) { await importCSV(f); renderSettings(); } };
-  $('#sample').onclick = async () => { await loadSample(); renderSettings(); };
-  $('#rmSample')?.addEventListener('click', removeSamples);
   $('#wipe').onclick = async () => {
     if (!await confirmBox('すべての連絡先・活動・商談・画像を削除します。元に戻せません。よろしいですか？', 'すべて削除', true)) return;
     for (const s of ['contacts', 'activities', 'deals', 'images']) await dbClear(s);
@@ -1870,7 +1867,7 @@ async function gShrink(blob, maxBytes) { // ファイル渡しが使えない環
 async function gImages(mcp, folderId, onp) {
   const lt = await mcp.listTools().catch(() => null); const fileArgs = !!lt?.fileArgs;
   const todo = [];
-  for (const c of S.contacts.filter(c => !c.sample)) for (const side of ['front', 'back']) { const iid = c.images?.[side]; if (iid && !c.driveImages?.[iid]) todo.push([c, side, iid]); }
+  for (const c of S.contacts) for (const side of ['front', 'back']) { const iid = c.images?.[side]; if (iid && !c.driveImages?.[iid]) todo.push([c, side, iid]); }
   let done = 0;
   for (const [c, side, iid] of todo) {
     onp(`名刺画像をドライブに保存中… ${done + 1}/${todo.length}`, .15 + .6 * done / todo.length);
@@ -1904,11 +1901,11 @@ function gRows() {
   const img = (c, k) => (c.images?.[k] && c.driveImages?.[c.images[k]]) || '';
   const me = gDevice();
   const contacts = [[...CSV_COLS.map(c => c[1]), '名刺画像（表）', '名刺画像（裏）', '登録日時', 'ID', G_SRC],
-    ...S.contacts.filter(c => !c.sample).sort((a, b) => a.createdAt - b.createdAt).map(c => [...CSV_COLS.map(([k]) => k === 'stage' ? stageName(CONTACT_STAGES, c.stage) : k === 'tags' ? (c.tags || []).join(' ') : k === 'naDate' ? c.nextAction?.date : k === 'naText' ? c.nextAction?.text : c[k]), img(c, 'front'), img(c, 'back'), new Date(c.createdAt).toLocaleString('ja-JP'), c.id, me])];
+    ...[...S.contacts].sort((a, b) => a.createdAt - b.createdAt).map(c => [...CSV_COLS.map(([k]) => k === 'stage' ? stageName(CONTACT_STAGES, c.stage) : k === 'tags' ? (c.tags || []).join(' ') : k === 'naDate' ? c.nextAction?.date : k === 'naText' ? c.nextAction?.text : c[k]), img(c, 'front'), img(c, 'back'), new Date(c.createdAt).toLocaleString('ja-JP'), c.id, me])];
   const acts = [['日付', '種類', '件名', '内容', '氏名', '会社', '記録した人', '連絡先ID', 'ID', G_SRC],
-    ...S.activities.filter(a => !a.sample).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).map(a => [a.date, stageName(ACT_TYPES, a.type), a.title, a.body, nameOf(a.contactId), coOf(a.contactId), a.by, a.contactId, a.id, me])];
+    ...[...S.activities].sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).map(a => [a.date, stageName(ACT_TYPES, a.type), a.title, a.body, nameOf(a.contactId), coOf(a.contactId), a.by, a.contactId, a.id, me])];
   const deals = [['商談名', '相手', '会社', '金額', 'ステージ', '受注予定日', '受注・失注日', 'メモ', '連絡先ID', 'ID', G_SRC],
-    ...S.deals.filter(d => !d.sample).map(d => [d.title, nameOf(d.contactId), coOf(d.contactId) || d.company, +d.amount || 0, stageName(DEAL_STAGES, d.stage), d.expectedClose, d.closedAt, d.memo, d.contactId, d.id, me])];
+    ...S.deals.map(d => [d.title, nameOf(d.contactId), coOf(d.contactId) || d.company, +d.amount || 0, stageName(DEAL_STAGES, d.stage), d.expectedClose, d.closedAt, d.memo, d.contactId, d.id, me])];
   return { contacts, acts, deals };
 }
 async function backupToGoogle({ auto = false } = {}) {
@@ -1961,7 +1958,7 @@ async function backupToGoogle({ auto = false } = {}) {
 /* ---------- 自動連携（変更のたびに保存） ---------- */
 const G_STOP_CODES = ['server_not_connected', 'needs_reauth', 'selection_required', 'not_in_manifest', 'approval_required', 'consent_required', 'blocked_by_policy', 'not_granted', 'capability_disabled'];
 let gTimer = null;
-const gReal = () => ({ contacts: S.contacts.filter(c => !c.sample).length, acts: S.activities.filter(a => !a.sample).length, deals: S.deals.filter(d => !d.sample).length });
+const gReal = () => ({ contacts: S.contacts.length, acts: S.activities.length, deals: S.deals.length });
 const gLinked = () => !!G.get('last');
 const gAutoOn = () => G.get('auto') !== false;
 function markDirty() { if (!IN_ARTIFACT) return; G.set('dirty', Date.now()); scheduleSync(); }
@@ -2022,58 +2019,26 @@ function bindGPanel() {
   updateSyncBadge();
 }
 
-/* ---------- sample data（架空） ---------- */
-async function loadSample(silent) {
-  const t = today();
-  const P = [
-    ['山田 太郎', 'ヤマダ タロウ', '株式会社みなと製作所', '営業本部 第一営業部', '部長', 'yamada@minato-ss.example.jp', '03-1234-5678', '090-1111-2222', '東京都港区芝浦1-2-3 シーサイドビル8F', '105-0023', 'nego', ['展示会2026', '製造業'], -20, 'DX展示会'],
-    ['佐藤 花子', 'サトウ ハナコ', '株式会社みなと製作所', '経営企画室', '室長', 'sato@minato-ss.example.jp', '03-1234-5679', '', '東京都港区芝浦1-2-3 シーサイドビル8F', '105-0023', 'approach', ['製造業'], -18, 'DX展示会'],
-    ['鈴木 一郎', 'スズキ イチロウ', '合同会社あおばデザイン', '', '代表社員', 'suzuki@aoba-design.example.jp', '022-123-4567', '080-3333-4444', '宮城県仙台市青葉区一番町2-5-1', '980-0811', 'customer', ['紹介', 'デザイン'], -95, '紹介（田中様）'],
-    ['高橋 美咲', 'タカハシ ミサキ', '株式会社さくら物流', 'ロジスティクス部 改善課', '課長', 'm.takahashi@sakura-logi.example.jp', '06-6123-4567', '', '大阪府大阪市北区梅田3-1-1', '530-0001', 'new', ['展示会2026', '物流'], -3, '物流EXPO'],
-    ['伊藤 健', 'イトウ ケン', '有限会社いとう工務店', '', '代表取締役', 'ito@ito-koumuten.example.jp', '052-123-4567', '090-5555-6666', '愛知県名古屋市中区栄2-3-4', '460-0008', 'customer', ['建設', '既存顧客'], -200, '商工会議所交流会'],
-    ['渡辺 由美', 'ワタナベ ユミ', '一般社団法人みらい教育協会', '事務局', '事務局長', 'watanabe@mirai-edu.example.or.jp', '03-9876-5432', '', '東京都千代田区神田1-1-1 みらいビル3F', '101-0044', 'approach', ['教育'], -40, 'セミナー登壇'],
-  ];
-  const ids = [];
-  for (const [name, kana, company, dept, title, email, phone, mobile, address, zip, stage, tags, metOff, place] of P) {
-    if (findDuplicate({ name, email, company })) { ids.push(null); continue; }
-    const c = { id: uid(), name, nameKana: kana, company, department: dept, title, email, phone, mobile, fax: '', zip, address, url: '', stage, tags, metAt: addDays(t, metOff), metPlace: place, owner: LS.get('owner', ''), memo: '', images: {}, thumb: '', createdAt: Date.now() + metOff * 864e5, sample: true };
-    await saveContact(c); ids.push(c.id);
-    await saveActivity({ sample: true, id: uid(), contactId: c.id, type: 'event', date: c.metAt, title: '名刺交換', body: place });
-  }
-  const [y, s, su, ta, it, wa] = ids;
-  if (y) {
-    await saveActivity({ sample: true, id: uid(), contactId: y, type: 'meeting', date: addDays(t, -12), title: '初回打ち合わせ', body: '生産管理の属人化が課題。来月までに概算見積を希望。\n決裁は佐藤室長と合議。' });
-    await saveDeal({ sample: true, id: uid(), contactId: y, title: '生産管理DX支援', amount: 3600000, stage: 'proposal', expectedClose: addDays(t, 25), memo: '' });
-    const c = contactOf(y); c.nextAction = { date: addDays(t, -1), text: '概算見積を送付' }; await saveContact(c);
-  }
-  if (s) { const c = contactOf(s); c.nextAction = { date: t, text: '事例資料を送る' }; await saveContact(c); }
-  if (su) { await saveDeal({ sample: true, id: uid(), contactId: su, title: 'Webサイト保守（年間）', amount: 600000, stage: 'won', closedAt: addDays(t, -80), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: su, type: 'call', date: addDays(t, -75), title: '契約後フォロー', body: '' }); }
-  if (ta) { await saveDeal({ sample: true, id: uid(), contactId: ta, title: '倉庫業務の自動化相談', amount: 1500000, stage: 'lead', expectedClose: addDays(t, 60), memo: '' }); const c = contactOf(ta); c.nextAction = { date: addDays(t, 2), text: 'お礼メール＋日程調整' }; await saveContact(c); }
-  if (it) { await saveDeal({ sample: true, id: uid(), contactId: it, title: '見積・請求の電子化', amount: 800000, stage: 'nego', expectedClose: addDays(t, 10), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: it, type: 'visit', date: addDays(t, -70), title: '事務所訪問', body: '現場の紙運用をヒアリング' }); }
-  if (wa) { await saveDeal({ sample: true, id: uid(), contactId: wa, title: '研修プログラム', amount: 450000, stage: 'meeting', expectedClose: addDays(t, 40), memo: '' }); await saveActivity({ sample: true, id: uid(), contactId: wa, type: 'email', date: addDays(t, -30), title: '講演資料の送付', body: '' }); }
-  if (!silent) { toast('サンプルデータを追加しました'); if (['home', 'dashboard', 'contacts'].includes(ui.route)) route(); }
-}
-const hasSample = () => S.contacts.some(c => c.sample);
-async function removeSamples() {
+/* 以前の版で入れた架空の試用データ（sample 印付き）が残っていれば片付ける */
+async function purgeOldSamples() {
+  if (!S.contacts.some(c => c.sample) && !S.deals.some(d => d.sample) && !S.activities.some(x => x.sample)) return;
   for (const c of S.contacts.filter(c => c.sample)) await deleteContact(c.id);
-  for (const d of S.deals.filter(d => d.sample)) { await dbDel('deals', d.id); }
-  S.deals = S.deals.filter(d => !d.sample);
-  for (const a of S.activities.filter(a => a.sample)) await dbDel('activities', a.id);
-  S.activities = S.activities.filter(a => !a.sample);
-  toast('サンプルデータを削除しました'); route();
+  for (const d of S.deals.filter(d => d.sample)) await dbDel('deals', d.id);
+  for (const x of S.activities.filter(x => x.sample)) await dbDel('activities', x.id);
+  S.deals = S.deals.filter(d => !d.sample); S.activities = S.activities.filter(x => !x.sample);
 }
 function noticeHtml() {
   const parts = [];
   if (ui.memOnly) parts.push(`<div class="alert err" style="margin-bottom:12px">このブラウザではデータを保存できません（プライベートモード等）。ページを閉じると内容は消えます。</div>`);
   if (ui.gAvail && !gLinked() && gReal().contacts) parts.push(`<div class="alert info row-flex" style="margin-bottom:12px"><span style="flex:1;min-width:200px"><b>Googleと連携しましょう。</b>一度つなぐと、名刺の登録や記録のたびに、このアプリからGoogleのスプレッドシートとドライブへ自動で送られます。</span><button class="btn sm dark" data-gsync>Googleと連携する</button></div>`);
-  if (hasSample()) parts.push(`<div class="alert info row-flex" style="margin-bottom:16px"><span style="flex:1;min-width:200px">いま表示しているのは<b>架空のサンプルデータ</b>です。自分の名刺を登録する前に消せます。</span><button class="btn sm dark" data-rmsample>サンプルを消して始める</button></div>`);
   return parts.join('');
 }
-function bindNotice() { $$('[data-rmsample]').forEach(b => b.onclick = removeSamples); updateSyncBadge(); }
+function bindNotice() { updateSyncBadge(); }
 
 /* ---------- boot ---------- */
 applyTheme();
 await loadAll();
+await purgeOldSamples();
 if (IN_ARTIFACT) resolveAISample().then(() => { refreshAIButton(); if (ui.route === 'data') route(); });
 if (IN_ARTIFACT) {
   ui.gAvail = !!(await Promise.race([cap('mcp'), new Promise(r => setTimeout(() => r(null), 1500))]));
