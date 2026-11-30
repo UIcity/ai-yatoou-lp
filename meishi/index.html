@@ -388,7 +388,7 @@ details.more{margin-top:6px}
     <a class="nav" href="#companies" data-nav="companies"><svg class="i"><use href="#i-building"/></svg>会社</a>
     <a class="nav" href="#deals" data-nav="deals"><svg class="i"><use href="#i-kanban"/></svg>商談</a>
     <a class="nav" href="#data" data-nav="data"><svg class="i"><use href="#i-gear"/></svg>設定・データ</a>
-    <div class="foot"><div data-gbadge class="gbadge-side"></div>データはこの端末のブラウザ内に保存され、Googleと連携すると変更のたびに自動でスプレッドシート・ドライブにも保存されます。</div>
+    <div class="foot"><div data-gbadge class="gbadge-side"></div>Googleと連携すると、このアプリのデータが変更のたびにスプレッドシート・ドライブへ自動で送られます（アプリ → Google の一方向）。</div>
   </aside>
   <main id="view" tabindex="-1"></main>
 </div>
@@ -1781,15 +1781,15 @@ function toVCard(cs) {
 const G_DRIVE = 'Google Drive', G_SHEETS = 'Google Sheets';
 const G_ROOT = '名刺CRM_バックアップ', G_IMG = '名刺画像';
 const G_TABS = ['連絡先', '活動履歴', '商談', 'バックアップ履歴'];
-const G_LOG_HEAD = ['日時', '結果', '連絡先', '活動履歴', '商談', '今回保存した画像', '画像の合計', '実行', '担当者', 'メモ'];
+const G_LOG_HEAD = ['日時', '結果', '連絡先', '活動履歴', '商談', '今回保存した画像', '画像の合計', '実行', '担当者', 'メモ', '記録元'];
 const G = { get: (k, d = null) => LS.get('g.' + k, d), set: (k, v) => LS.set('g.' + k, v) };
-// データは端末（ブラウザ）ごとなので、スプレッドシートも端末ごとに分ける（別の端末で上書きしないため）
+// アプリは使うスマホ・PCごとにデータを持つので、行ごとに記録元を付けて、1つのスプレッドシートに合流させる
 function gDevice() {
   let d = G.get('device');
   if (!d) { const ua = navigator.userAgent; const kind = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'PC'; d = `${kind}-${Math.random().toString(36).slice(2, 6)}`; G.set('device', d); }
   return d;
 }
-const gSheetTitle = () => `${G_ROOT}_${gDevice()}`;
+const G_SRC = '記録元'; // どのスマホ・PCのアプリから送った行か（他の端末から送られた行を消さないため）
 const gState = { running: false, msg: '', p: 0 };
 function gErrText(e, server) {
   const n = e?.server || server || 'Google';
@@ -1838,16 +1838,16 @@ async function gFolder(mcp, key, title, parentId) {
   return f.id;
 }
 async function gSpreadsheet(mcp, folderId, retried) {
-  let id = G.get('sheetId');
+  let id = G.get('appSheetId');
   if (!id) {
     const SHEET = 'application/vnd.google-apps.spreadsheet';
-    const f = (await gFind(mcp, gSheetTitle(), SHEET, folderId)) || (await gCreateGoogleType(mcp, gSheetTitle(), folderId, SHEET));
+    const f = (await gFind(mcp, G_ROOT, SHEET, folderId)) || (await gCreateGoogleType(mcp, G_ROOT, folderId, SHEET));
     if (!f?.id) throw new Error('スプレッドシートを作れませんでした');
-    id = f.id; G.set('sheetId', id); G.set('sheetUrl', f.viewUrl || `https://docs.google.com/spreadsheets/d/${id}/edit`);
+    id = f.id; G.set('appSheetId', id); G.set('sheetUrl', f.viewUrl || `https://docs.google.com/spreadsheets/d/${id}/edit`);
   }
   let meta;
   try { meta = gPay(await gCall(mcp, G_SHEETS, 'get_spreadsheet', { spreadsheetId: id, fields: ['spreadsheetUrl', 'sheets.properties.sheetId', 'sheets.properties.title'] })); }
-  catch (e) { if (e.code === 'tool_error' && !retried) { G.set('sheetId', null); return gSpreadsheet(mcp, folderId, true); } throw e; } // 削除されていたら作り直す
+  catch (e) { if (e.code === 'tool_error' && !retried) { G.set('appSheetId', null); return gSpreadsheet(mcp, folderId, true); } throw e; } // 削除されていたら作り直す
   if (meta?.spreadsheetUrl) G.set('sheetUrl', meta.spreadsheetUrl);
   const have = (meta?.sheets || []).map(s => s.properties).filter(Boolean);
   const missing = G_TABS.filter(t => !have.some(h => h.title === t));
@@ -1889,20 +1889,26 @@ async function gImages(mcp, folderId, onp) {
   }
   return todo.length;
 }
-async function gWriteTab(mcp, id, tab, rows) {
-  await gCall(mcp, G_SHEETS, 'batch_clear_values', { spreadsheetId: id, ranges: [`'${tab}'!A:Z`] });
+async function gWriteTab(mcp, id, tab, mine) {
+  const head = mine[0], me = gDevice();
+  const cur = gPay(await gCall(mcp, G_SHEETS, 'get_values', { spreadsheetId: id, range: `'${tab}'!A:ZZ` }))?.values || [];
+  const si = (cur[0] || []).indexOf(G_SRC);
+  const others = si < 0 ? [] : cur.slice(1).filter(r => r[si] && r[si] !== me).map(r => head.map((h, i) => { const j = cur[0].indexOf(h); return j < 0 ? '' : (r[j] ?? ''); }));
+  const rows = [head, ...others, ...mine.slice(1)];
+  await gCall(mcp, G_SHEETS, 'batch_clear_values', { spreadsheetId: id, ranges: [`'${tab}'!A:ZZ`] });
   const CH = 300; // 1回の送信を小さく保つ
   for (let i = 0; i < rows.length; i += CH) await gCall(mcp, G_SHEETS, 'update_values', { spreadsheetId: id, range: `'${tab}'!A${i + 1}`, values: rows.slice(i, i + CH).map(r => r.map(gCell)) });
 }
 function gRows() {
   const nameOf = id => contactOf(id)?.name || '', coOf = id => contactOf(id)?.company || '';
   const img = (c, k) => (c.images?.[k] && c.driveImages?.[c.images[k]]) || '';
-  const contacts = [[...CSV_COLS.map(c => c[1]), '名刺画像（表）', '名刺画像（裏）', '登録日時', 'ID'],
-    ...S.contacts.filter(c => !c.sample).sort((a, b) => a.createdAt - b.createdAt).map(c => [...CSV_COLS.map(([k]) => k === 'stage' ? stageName(CONTACT_STAGES, c.stage) : k === 'tags' ? (c.tags || []).join(' ') : k === 'naDate' ? c.nextAction?.date : k === 'naText' ? c.nextAction?.text : c[k]), img(c, 'front'), img(c, 'back'), new Date(c.createdAt).toLocaleString('ja-JP'), c.id])];
-  const acts = [['日付', '種類', '件名', '内容', '氏名', '会社', '記録した人', '連絡先ID', 'ID'],
-    ...S.activities.filter(a => !a.sample).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).map(a => [a.date, stageName(ACT_TYPES, a.type), a.title, a.body, nameOf(a.contactId), coOf(a.contactId), a.by, a.contactId, a.id])];
-  const deals = [['商談名', '相手', '会社', '金額', 'ステージ', '受注予定日', '受注・失注日', 'メモ', '連絡先ID', 'ID'],
-    ...S.deals.filter(d => !d.sample).map(d => [d.title, nameOf(d.contactId), coOf(d.contactId) || d.company, +d.amount || 0, stageName(DEAL_STAGES, d.stage), d.expectedClose, d.closedAt, d.memo, d.contactId, d.id])];
+  const me = gDevice();
+  const contacts = [[...CSV_COLS.map(c => c[1]), '名刺画像（表）', '名刺画像（裏）', '登録日時', 'ID', G_SRC],
+    ...S.contacts.filter(c => !c.sample).sort((a, b) => a.createdAt - b.createdAt).map(c => [...CSV_COLS.map(([k]) => k === 'stage' ? stageName(CONTACT_STAGES, c.stage) : k === 'tags' ? (c.tags || []).join(' ') : k === 'naDate' ? c.nextAction?.date : k === 'naText' ? c.nextAction?.text : c[k]), img(c, 'front'), img(c, 'back'), new Date(c.createdAt).toLocaleString('ja-JP'), c.id, me])];
+  const acts = [['日付', '種類', '件名', '内容', '氏名', '会社', '記録した人', '連絡先ID', 'ID', G_SRC],
+    ...S.activities.filter(a => !a.sample).sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt)).map(a => [a.date, stageName(ACT_TYPES, a.type), a.title, a.body, nameOf(a.contactId), coOf(a.contactId), a.by, a.contactId, a.id, me])];
+  const deals = [['商談名', '相手', '会社', '金額', 'ステージ', '受注予定日', '受注・失注日', 'メモ', '連絡先ID', 'ID', G_SRC],
+    ...S.deals.filter(d => !d.sample).map(d => [d.title, nameOf(d.contactId), coOf(d.contactId) || d.company, +d.amount || 0, stageName(DEAL_STAGES, d.stage), d.expectedClose, d.closedAt, d.memo, d.contactId, d.id, me])];
   return { contacts, acts, deals };
 }
 async function backupToGoogle({ auto = false } = {}) {
@@ -1932,7 +1938,7 @@ async function backupToGoogle({ auto = false } = {}) {
   }
   const totalImgs = S.contacts.reduce((n, c) => n + Object.keys(c.driveImages || {}).length, 0);
   if (sheetId) { // 失敗も含めて履歴シートに残す
-    try { await gCall(mcp, G_SHEETS, 'append_values', { spreadsheetId: sheetId, range: `'バックアップ履歴'!A1`, values: [[started.toLocaleString('ja-JP'), log.ok ? '成功' : '失敗', log.contacts, log.acts, log.deals, newImgs, totalImgs, auto ? '自動' : '手動', LS.get('owner', ''), log.msg].map(gCell)] }); } catch { }
+    try { await gCall(mcp, G_SHEETS, 'append_values', { spreadsheetId: sheetId, range: `'バックアップ履歴'!A1`, values: [[started.toLocaleString('ja-JP'), log.ok ? '成功' : '失敗', log.contacts, log.acts, log.deals, newImgs, totalImgs, auto ? '自動' : '手動', LS.get('owner', ''), log.msg, gDevice()].map(gCell)] }); } catch { }
   }
   const hist = G.get('log', []); hist.unshift(log); G.set('log', hist.slice(0, 30));
   gState.running = false;
@@ -1999,14 +2005,14 @@ function gSince() { const l = G.get('last'); return l ? Math.floor((Date.now() -
 function gPanelHtml() {
   const hist = G.get('log', []); const last = G.get('last');
   return `<section class="panel" id="gPanel"><h2>${icon('upload')}Google連携（自動保存）</h2>
-    <p class="small muted" style="margin-top:0">一度つなぐと、名刺の登録・記録・編集のたびに自動で、連絡先・活動履歴・商談をあなたのGoogleスプレッドシートに、名刺画像をGoogleドライブに保存します。保存のたびに「バックアップ履歴」シートに記録が残ります。保存先: マイドライブ／${G_ROOT}（この端末のシート名: ${esc(gSheetTitle())}）</p>
+    <p class="small muted" style="margin-top:0">一度つなぐと、名刺の登録・記録・編集のたびに、このアプリの連絡先・活動履歴・商談をGoogleスプレッドシートへ、名刺画像をGoogleドライブへ自動で送ります（アプリ → Google の一方向。Google側で書き換えてもアプリには戻りません）。スマホとパソコンなど複数で使っても、送り先は同じ1つのスプレッドシートにまとまります。保存のたびに「バックアップ履歴」シートに記録が残ります。保存先: マイドライブ／${G_ROOT}</p>
     <div data-gbadge>${syncBadgeHtml()}</div>
     <div class="gstat ${last ? '' : 'none'}" style="margin-top:10px">${last ? `最後に保存: <b>${new Date(last).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b>（${gSince() === 0 ? '今日' : gSince() + '日前'}）` : 'まだ連携していません'}</div>
     ${G.get('sheetUrl') || G.get('rootIdUrl') ? `<div class="row-flex small" style="margin:10px 0">${G.get('sheetUrl') ? `<a class="chip" href="${esc(G.get('sheetUrl'))}" target="_blank" rel="noopener">スプレッドシートを開く</a>` : ''}${G.get('imgIdUrl') ? `<a class="chip" href="${esc(G.get('imgIdUrl'))}" target="_blank" rel="noopener">名刺画像フォルダを開く</a>` : ''}</div>` : ''}
     <div class="row-flex" style="margin-top:10px"><button class="btn ${last ? '' : 'primary'}" id="gRun" ${gState.running ? 'disabled' : ''}>${last ? '今すぐ保存' : 'Googleと連携する'}</button>
       <label class="row-flex small"><input type="checkbox" id="gAuto" ${gAutoOn() ? 'checked' : ''} style="accent-color:var(--accent)">変更があったら自動でGoogleに保存する</label></div>
     <div id="gProg" class="readst" style="margin-top:10px" ${gState.running ? '' : 'hidden'}><span id="gMsg">${esc(gState.msg)}</span><div class="progress"><i id="gBar" style="width:${Math.round(gState.p * 100)}%"></i></div></div>
-    ${hist.length ? `<details class="later" style="margin-top:12px"><summary>この端末での実行記録（${hist.length}件）</summary><ul class="glog">${hist.slice(0, 10).map(h => `<li class="${h.ok ? 'ok' : 'ng'}"><b>${h.ok ? '成功' : '失敗'}</b> ${new Date(h.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${h.auto ? '（自動）' : ''} — 連絡先${h.contacts}件・画像+${h.imgs}${h.msg ? `<div class="small">${esc(h.msg)}</div>` : ''}</li>`).join('')}</ul></details>` : ''}
+    ${hist.length ? `<details class="later" style="margin-top:12px"><summary>実行記録（${hist.length}件）</summary><ul class="glog">${hist.slice(0, 10).map(h => `<li class="${h.ok ? 'ok' : 'ng'}"><b>${h.ok ? '成功' : '失敗'}</b> ${new Date(h.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${h.auto ? '（自動）' : ''} — 連絡先${h.contacts}件・画像+${h.imgs}${h.msg ? `<div class="small">${esc(h.msg)}</div>` : ''}</li>`).join('')}</ul></details>` : ''}
     <p class="small muted" style="margin:10px 0 0">初回は Google Drive と Google Sheets の利用許可を確認する画面が出ます。Claudeにログインしていない場合や、コネクタが未接続の場合は使えません。連絡先が半分以下に減ったとき（誤って削除した場合など）は、Google側のデータを守るため自動保存を止めて確認を求めます。</p>
   </section>`;
 }
@@ -2059,7 +2065,7 @@ async function removeSamples() {
 function noticeHtml() {
   const parts = [];
   if (ui.memOnly) parts.push(`<div class="alert err" style="margin-bottom:12px">このブラウザではデータを保存できません（プライベートモード等）。ページを閉じると内容は消えます。</div>`);
-  if (ui.gAvail && !gLinked() && gReal().contacts) parts.push(`<div class="alert info row-flex" style="margin-bottom:12px"><span style="flex:1;min-width:200px"><b>Googleと連携しましょう。</b>一度つなぐと、名刺の登録や記録のたびに自動でスプレッドシートとドライブに保存されます。</span><button class="btn sm dark" data-gsync>Googleと連携する</button></div>`);
+  if (ui.gAvail && !gLinked() && gReal().contacts) parts.push(`<div class="alert info row-flex" style="margin-bottom:12px"><span style="flex:1;min-width:200px"><b>Googleと連携しましょう。</b>一度つなぐと、名刺の登録や記録のたびに、このアプリからGoogleのスプレッドシートとドライブへ自動で送られます。</span><button class="btn sm dark" data-gsync>Googleと連携する</button></div>`);
   if (hasSample()) parts.push(`<div class="alert info row-flex" style="margin-bottom:16px"><span style="flex:1;min-width:200px">いま表示しているのは<b>架空のサンプルデータ</b>です。自分の名刺を登録する前に消せます。</span><button class="btn sm dark" data-rmsample>サンプルを消して始める</button></div>`);
   return parts.join('');
 }
