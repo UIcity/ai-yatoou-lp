@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>頭痛予報</title>
+<meta name="description" content="住んでいる場所の気圧・寒暖差・湿度の予報と、睡眠やストレスなど今日の体調から、頭痛が起きやすい日かどうかを4段階で知らせます。">
+<meta property="og:title" content="頭痛予報">
+<meta property="og:description" content="気圧の予報と今日の体調から、頭痛が起きやすい日かどうかを4段階で知らせます。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#edf1f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e151e" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow" id="today">今日の予報</p>
+      <h1>頭痛予報</h1>
+    </div>
+    <p class="lede">住んでいる場所の天気予報と今日の体調から、頭痛が起きやすい条件がどれくらいそろっているかを4段階で表示します。</p>
+  </header>
+
+  <noscript><p class="note">このアプリはJavaScriptを使います。ブラウザの設定でJavaScriptを有効にしてください。</p></noscript>
+
+  <div class="grid">
+    <section class="result" aria-labelledby="resultTitle">
+      <h2 class="sr-only" id="resultTitle">今日の結果</h2>
+      <div class="dial">
+        <svg id="gauge" viewBox="0 0 240 138" role="img" aria-labelledby="gaugeTitle">
+          <title id="gaugeTitle">頭痛の起きやすさメーター</title>
+          <g id="bands"></g>
+          <g id="needle" class="needle">
+            <line x1="120" y1="120" x2="50" y2="120" class="needle-line"/>
+          </g>
+          <circle cx="120" cy="120" r="7" class="hub"/>
+          <circle cx="120" cy="120" r="2.5" class="hub-dot"/>
+        </svg>
+      </div>
+      <div class="verdict" aria-live="polite">
+        <p class="level-label">今日の頭痛の起きやすさ</p>
+        <p class="level" id="level" data-level="0">低い</p>
+        <p class="summary" id="summary"></p>
+      </div>
+      <div>
+        <h3>起きやすくしている要因</h3>
+        <ul class="factors" id="factors"></ul>
+        <p class="none" id="noFactors" hidden>目立った要因はありません。</p>
+      </div>
+      <div>
+        <h3>今日のひと工夫</h3>
+        <ul class="tips" id="tips"></ul>
+      </div>
+    </section>
+
+    <form id="form" autocomplete="off" novalidate>
+      <fieldset>
+        <legend>場所と天気</legend>
+        <div class="loc">
+          <div class="loc-head">
+            <span class="loc-pin" aria-hidden="true"></span>
+            <div>
+              <p class="loc-name" id="locName">東京都</p>
+              <p class="hint" id="locSub">都道府県庁所在地の予報</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn" id="geoBtn">現在地を使う</button>
+            <label class="sr-only" for="pref">都道府県</label>
+            <select id="pref" name="pref"></select>
+          </div>
+          <p class="hint" id="locMsg" role="status"></p>
+        </div>
+
+        <div id="autoBox" class="stack" hidden>
+          <div class="metrics">
+            <div class="metric"><b id="mDrop">--</b><span>気圧の下がり幅</span></div>
+            <div class="metric"><b id="mTemp">--</b><span>気温の上下</span></div>
+            <div class="metric"><b id="mHum">--</b><span>平均湿度</span></div>
+          </div>
+          <p class="hint" id="dropWhen"></p>
+          <div class="chart" id="chart"></div>
+          <p class="hint">これから24時間（色の濃い範囲）の予報をもとに判定しています。</p>
+        </div>
+
+        <div id="loadingBox" class="note" role="status">天気予報を読み込んでいます…</div>
+
+        <div id="manualBox" class="stack" hidden>
+          <div class="note warn" id="manualNote">
+            <span id="manualMsg">天気予報を取得できませんでした。</span>
+            <button type="button" class="link-btn" id="retryBtn">もう一度読み込む</button>
+          </div>
+          <p class="hint">天気予報アプリの「気圧」グラフを見て、今日の動きに近いものを選んでください。</p>
+          <div class="field">
+            <span class="label" id="pLabel">今日の気圧の動き</span>
+            <div class="seg" role="radiogroup" aria-labelledby="pLabel">
+              <input type="radio" name="pressure" id="p-big" value="big"><label for="p-big">大きく下がる（10hPa以上）</label>
+              <input type="radio" name="pressure" id="p-mid" value="mid"><label for="p-mid">下がる（6〜10hPa）</label>
+              <input type="radio" name="pressure" id="p-small" value="small"><label for="p-small">少し下がる（3〜6hPa）</label>
+              <input type="radio" name="pressure" id="p-flat" value="flat" checked><label for="p-flat">ほぼ変わらない</label>
+              <input type="radio" name="pressure" id="p-rise" value="rise"><label for="p-rise">大きく上がる</label>
+            </div>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" name="tempGap" id="tempGap"><span>1日の気温差が12℃以上</span></label>
+            <label><input type="checkbox" name="humid" id="humid"><span>雨・ジメジメしている</span></label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>今日の体調と過ごし方</legend>
+        <div class="field">
+          <label class="label" for="sleep">昨夜の睡眠時間 <output id="sleepOut" for="sleep">7時間</output></label>
+          <input type="range" id="sleep" name="sleep" min="3" max="11" step="0.5" value="7">
+        </div>
+        <div class="field">
+          <span class="label" id="stressLabel">ストレス・忙しさ</span>
+          <div class="seg" role="radiogroup" aria-labelledby="stressLabel">
+            <input type="radio" name="stress" id="s0" value="0"><label for="s0">ほぼない</label>
+            <input type="radio" name="stress" id="s1" value="1" checked><label for="s1">ふつう</label>
+            <input type="radio" name="stress" id="s2" value="2"><label for="s2">多い</label>
+            <input type="radio" name="stress" id="s3" value="3"><label for="s3">かなり多い</label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label" id="cafLabel">コーヒー・お茶（カフェイン）</span>
+          <div class="seg" role="radiogroup" aria-labelledby="cafLabel">
+            <input type="radio" name="caffeine" id="c-usual" value="usual" checked><label for="c-usual">いつも通り</label>
+            <input type="radio" name="caffeine" id="c-less" value="less"><label for="c-less">いつもより少ない</label>
+            <input type="radio" name="caffeine" id="c-more" value="more"><label for="c-more">いつもより多い</label>
+          </div>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" name="alcohol" id="alcohol"><span>昨夜お酒を飲んだ</span></label>
+          <label><input type="checkbox" name="meal" id="meal"><span>食事を抜いた・抜きそう</span></label>
+          <label><input type="checkbox" name="water" id="water"><span>水分をあまりとっていない</span></label>
+          <label><input type="checkbox" name="screen" id="screen"><span>画面を長時間見る（8時間以上）</span></label>
+          <label><input type="checkbox" name="period" id="period"><span>生理の前後（該当する方）</span></label>
+          <label><input type="checkbox" name="neck" id="neck"><span>肩や首がこっている</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>あなたの頭痛の傾向</legend>
+        <div class="field">
+          <label class="label" for="freq">ふだん、月に何日くらい頭痛がありますか</label>
+          <div class="row"><input type="number" id="freq" name="freq" min="0" max="30" step="1" value="4" inputmode="numeric"><span>日 / 月</span></div>
+          <p class="hint">この日数が判定の出発点になります。</p>
+        </div>
+        <div class="field">
+          <span class="label" id="sensLabel">天気の影響の受けやすさ</span>
+          <div class="seg" role="radiogroup" aria-labelledby="sensLabel">
+            <input type="radio" name="sens" id="sens-low" value="low"><label for="sens-low">あまり感じない</label>
+            <input type="radio" name="sens" id="sens-mid" value="mid" checked><label for="sens-mid">ふつう</label>
+            <input type="radio" name="sens" id="sens-high" value="high"><label for="sens-high">雨の前によく痛む</label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="diary">
+        <legend>頭痛の記録</legend>
+        <p class="hint">毎日つけると、予報がどれくらい当たっているかと、あなたの本当の頭痛日数がわかります。記録はこの端末のブラウザの中だけに保存されます。</p>
+        <div class="field">
+          <span class="label" id="hadLabel">今日、頭痛はありましたか</span>
+          <div class="seg" role="radiogroup" aria-labelledby="hadLabel">
+            <input type="radio" name="had" id="had-yes" value="yes"><label for="had-yes">あった</label>
+            <input type="radio" name="had" id="had-no" value="no"><label for="had-no">なかった</label>
+          </div>
+        </div>
+        <ol class="days" id="days" aria-label="この14日間の記録"></ol>
+        <div class="legend-row" aria-hidden="true">
+          <span><i class="dot yes"></i>頭痛あり</span><span><i class="dot no"></i>なし</span><span><i class="dot"></i>未記録</span>
+        </div>
+        <p class="stat" id="diaryStat"></p>
+        <div class="row" id="applyRow" hidden>
+          <button type="button" class="btn" id="applyFreq">記録の日数を出発点に使う</button>
+        </div>
+        <div class="row">
+          <button type="button" class="link-btn danger" id="clearDiary">記録をすべて消す</button>
+          <span class="confirm" id="clearConfirm" hidden>本当に消しますか？
+            <button type="button" class="link-btn danger" id="clearYes">消す</button>
+            <button type="button" class="link-btn" id="clearNo">やめる</button>
+          </span>
+        </div>
+      </fieldset>
+    </form>
+  </div>
+
+  <footer>
+    <p>この表示は、頭痛の起きやすさに関する一般的な傾向をもとにした生活の目安です。病気の診断や治療の判断に使うものではありません。</p>
+    <p><strong>突然の激しい頭痛、手足のしびれ、ろれつが回らない、発熱をともなう頭痛、いつもと違う頭痛</strong>は、この表示に関係なくすぐに医療機関を受診してください。</p>
+    <p>天気データ：<a href="https://www.met.no/en" rel="noopener">MET Norway</a>（<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>）をもとに加工</p>
+    <p class="links"><a href="terms.html">利用規約</a><a href="privacy.html">プライバシーポリシー</a></p>
+  </footer>
+</div>
+</body>
+</html>
