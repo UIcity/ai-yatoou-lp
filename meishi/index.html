@@ -762,7 +762,7 @@ function renderContacts() {
   </div>
   <div class="bulk" id="bulk" hidden><b id="selN"></b><span class="sp"></span>
     <button class="btn sm" data-bulk="stage">ステージ変更</button><button class="btn sm" data-bulk="tag">タグ追加</button>
-    <button class="btn sm" data-bulk="csv">CSV出力</button><button class="btn sm" data-bulk="del">削除</button><button class="btn sm" data-bulk="clear">選択解除</button></div>
+    ${ui.canFile ? '<button class="btn sm" data-bulk="csv">CSV出力</button>' : ''}<button class="btn sm" data-bulk="del">削除</button><button class="btn sm" data-bulk="clear">選択解除</button></div>
   <div id="list"></div>`;
   const draw = () => drawContactList();
   $('#q').addEventListener('input', debounce(e => { f.q = e.target.value; draw(); }));
@@ -854,7 +854,7 @@ async function renderContact(id) {
       <button class="btn primary" id="logBtn">${icon('check')}やりとりを記録</button>
       <select class="input" id="stage" style="width:auto" aria-label="ステージ">${CONTACT_STAGES.map(([k, n]) => `<option value="${k}" ${c.stage === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <a class="btn" href="#edit-${c.id}">${icon('edit')}編集</a>
-      <button class="btn" id="vcf" title="スマホの連絡先に追加できる形式で保存">${icon('down')}vCard</button>
+      ${ui.canFile ? `<button class="btn" id="vcf" title="スマホの連絡先に追加できる形式で保存">${icon('down')}vCard</button>` : ''}
       <button class="btn ghost danger" id="del" aria-label="削除">${icon('trash')}</button>
     </div>
   </div>
@@ -919,7 +919,7 @@ async function renderContact(id) {
   $('#logBtn').onclick = () => logSheet(id, () => renderContact(id));
   $('#star').onclick = async () => { c.starred = !c.starred; await saveContact(c); renderContact(id); };
   $('#stage').onchange = async e => { c.stage = e.target.value; await saveContact(c); toast(`ステージを「${stageName(CONTACT_STAGES, c.stage)}」に変更しました`); };
-  $('#vcf').onclick = () => download(`${c.name || 'contact'}.vcf`, toVCard([c]), 'text/vcard');
+  if ($('#vcf')) $('#vcf').onclick = () => download(`${c.name || 'contact'}.vcf`, toVCard([c]), 'text/vcard');
   $('#del').onclick = async () => { if (await confirmBox(`${c.name || 'この連絡先'} を削除しますか？`, '削除する', true)) { await deleteContact(id); toast('削除しました'); go('#contacts'); } };
   const naForm = $('#naForm');
   naForm.onsubmit = async e => { e.preventDefault(); const fd = new FormData(naForm); c.nextAction = { date: fd.get('date'), text: fd.get('text').trim() }; await saveContact(c); toast('次回アクションを設定しました'); renderContact(id); };
@@ -1663,9 +1663,9 @@ async function renderSettings() {
       ${ui.gAvail ? gPanelHtml() : ''}
       <section class="panel"><h2>${icon('down')}${ui.gAvail ? 'ファイルに書き出す' : 'エクスポート（バックアップ）'}</h2>
         <p class="small muted" style="margin-top:0">データはこのブラウザ内（IndexedDB）にのみ保存されています。ブラウザのデータ削除や端末の故障に備え、定期的にバックアップしてください。</p>
-        <label class="row-flex small" style="margin-bottom:10px"><input type="checkbox" id="withImg" checked style="accent-color:var(--accent)">名刺画像も含める（ファイルが大きくなります）</label>
-        <div class="row-flex"><button class="btn dark" id="exJson">JSONバックアップ</button><button class="btn" id="exCsv">CSV（Excel）</button><button class="btn" id="exVcf">vCard（全件）</button></div>
-        ${IN_ARTIFACT ? `<hr class="sep"><div class="row-flex"><button class="btn" id="exCopy">文字でコピー（画像なし）</button><span class="small muted" style="flex:1;min-width:200px">${dlOk ? 'ファイル保存の代わりにも使えます。' : 'この表示ではファイルを保存できないため、こちらでバックアップしてください。'}</span></div>` : ''}
+        ${ui.canFile ? `<label class="row-flex small" style="margin-bottom:10px"><input type="checkbox" id="withImg" checked style="accent-color:var(--accent)">名刺画像も含める（ファイルが大きくなります）</label>
+        <div class="row-flex"><button class="btn dark" id="exJson">JSONバックアップ</button><button class="btn" id="exCsv">CSV（Excel）</button><button class="btn" id="exVcf">vCard（全件）</button></div>` : ''}
+        ${IN_ARTIFACT ? `${ui.canFile ? '<hr class="sep">' : ''}<div class="row-flex"><button class="btn" id="exCopy">文字でコピー（画像なし）</button><span class="small muted" style="flex:1;min-width:200px">${dlOk ? 'ファイル保存の代わりにも使えます。' : 'この表示ではファイルを保存できないため、こちらでバックアップしてください。'}</span></div>` : ''}
       </section>
       <section class="panel"><h2>${icon('upload')}インポート</h2>
         <p class="small muted" style="margin-top:0">JSONバックアップから復元、またはCSVから連絡先を取り込みます（CSVは「氏名, 会社名, メール…」などの見出し行が必要。本アプリのCSV出力形式に対応）。</p>
@@ -1686,11 +1686,11 @@ async function renderSettings() {
   $('#model')?.addEventListener('change', e => LS.set('model', e.target.value));
   $('#rmKey')?.addEventListener('click', () => { LS.set('apiKey', ''); toast('APIキーを削除しました'); renderSettings(); });
   bindGPanel();
-  $('#exJson').onclick = () => exportJSON($('#withImg').checked);
+  $('#exJson')?.addEventListener('click', () => exportJSON($('#withImg').checked));
   $('#exCopy')?.addEventListener('click', copyBackup);
   $('#imPaste').onclick = pasteRestore;
-  $('#exCsv').onclick = () => download(`名刺CRM_連絡先_${today()}.csv`, toCSV(S.contacts), 'text/csv');
-  $('#exVcf').onclick = () => download(`名刺CRM_${today()}.vcf`, toVCard(S.contacts), 'text/vcard');
+  $('#exCsv')?.addEventListener('click', () => download(`名刺CRM_連絡先_${today()}.csv`, toCSV(S.contacts), 'text/csv'));
+  $('#exVcf')?.addEventListener('click', () => download(`名刺CRM_${today()}.vcf`, toVCard(S.contacts), 'text/vcard'));
   $('#imJson').onchange = async e => { const f = e.target.files[0]; if (f) { await importJSON(f); renderSettings(); } };
   $('#imCsv').onchange = async e => { const f = e.target.files[0]; if (f) { await importCSV(f); renderSettings(); } };
   $('#wipe').onclick = async () => {
@@ -2066,6 +2066,7 @@ function bindNotice() { updateSyncBadge(); }
 applyTheme();
 await loadAll();
 await purgeOldSamples();
+ui.canFile = !IN_ARTIFACT || !!(await Promise.race([cap('downloads'), new Promise(r => setTimeout(() => r(null), 1500))]));
 if (IN_ARTIFACT) resolveAISample().then(() => { refreshAIButton(); if (ui.route === 'data') route(); });
 if (IN_ARTIFACT) {
   ui.gAvail = !!(await Promise.race([cap('mcp'), new Promise(r => setTimeout(() => r(null), 1500))]));

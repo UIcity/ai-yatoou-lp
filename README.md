@@ -39,7 +39,9 @@ UIcityグループ BtoB外販の無料オファー「AI社員採用設計」（�
 
 名刺の撮影・登録から、顧客管理・商談管理・フォローアップまでを1つで行うWebアプリ。LP本体からはリンクしていない独立ツール（`noindex`）。
 
-**公開版（claude.ai Artifact）: https://claude.ai/artifact/LbzcPWM53r2VcyCtjsTSUB**
+**公開版（claude.ai Artifact）**
+- 誰でも使える版: https://claude.ai/artifact/LaUCMGhKsTEYZs33CrJ6Kd （外部機能なし。端末内OCRで読み取り、バックアップは「文字でコピー」。共有メニューで公開リンクにできる構成）
+- フル機能版: https://claude.ai/artifact/LbzcPWM53r2VcyCtjsTSUB （AI読み取り・ファイル保存・Google連携つき。Claudeにログインした人向け）
 共有範囲は Artifact 画面右上の「共有」で設定する（初期状態は作成者のみ閲覧可）。誰でも使えるようにするには「リンクを知っている全員」を選ぶ。
 Claude にログインしていない閲覧者は、AI読み取りとファイル保存が使えない。名刺は端末内OCRで自動的に読み取り、バックアップは「設定・データ」の「文字でコピー」→「貼り付けて復元」で行える。
 
@@ -80,6 +82,6 @@ Claude にログインしていない閲覧者は、AI読み取りとファイ�
 
 1. `meishi/index.html` を修正（通常のWebページとしても動く。`window.claude` があるときだけ公開版の機能に切り替わる）
 2. `python3 meishi/tools/build_artifact.py <出力先>` で公開用一式を生成
-3. 生成した `index.html` と `icon.svg`・`vendor/` 配下を同じ Artifact に再公開（capabilities: `sample`（画像あり）・`downloads`・`mcp`（Google Drive: search_files, create_file ／ Google Sheets: get_spreadsheet, update_spreadsheet, get_values, update_values, append_values, batch_clear_values））
+3. 誰でも使える版は `<title>` を「名刺CRM 公開版」に変えた同じ一式を capabilities `{}` で、フル機能版はそのまま下記 capabilities で、それぞれ同じ Artifact に再公開（capabilities: `sample`（画像あり）・`downloads`・`mcp`（Google Drive: search_files, create_file ／ Google Sheets: get_spreadsheet, update_spreadsheet, get_values, update_values, append_values, batch_clear_values））
 
 公開版の制約: ファイル保存は閲覧者の確認ダイアログ経由、メール/電話リンクは環境によって開かないため「コピー」ボタンあり。
