@@ -1,0 +1,42 @@
+  <script>
+  /* スマホの＋:押した手ごたえ(2026-12-04 オーナーの依頼)。押すと沈む(見た目)。Androidは押した瞬間に小さく震え、iPhoneははなした時に軽い手ごたえ(スイッチの切りかえの仕組みを使う) */
+  (() => {
+    const SEL = '#homeView .g-nav .g-add';
+    const phone = () => matchMedia('(max-width: 899.98px)').matches;
+    let btn = null, at = 0, lab = null;
+    const tick = () => {
+      try {
+        if (!lab) {
+          lab = document.createElement('label');
+          lab.setAttribute('aria-hidden', 'true');
+          lab.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+          const i = document.createElement('input');
+          i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+          lab.appendChild(i);
+          const stop = (e) => e.stopPropagation();
+          lab.addEventListener('click', stop); i.addEventListener('click', stop); i.addEventListener('change', stop); i.addEventListener('input', stop);
+          document.body.appendChild(lab);
+        }
+        lab.click();
+      } catch (e) { /* 手ごたえが出ない電話では、見た目だけ */ }
+    };
+    const up = (e, ok) => {
+      if (!btn) return;
+      const b = btn; btn = null;
+      setTimeout(() => b.classList.remove('is-press'), Math.max(0, 90 - (Date.now() - at)));
+      if (ok && typeof navigator.vibrate !== 'function') {
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        if (el && el.closest(SEL) === b) tick();
+      }
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || !phone()) return;
+      const b = e.target.closest && e.target.closest(SEL);
+      if (!b) return;
+      btn = b; at = Date.now(); b.classList.add('is-press');
+      if (typeof navigator.vibrate === 'function') try { navigator.vibrate(12); } catch (err) { /* なし */ }
+    }, true);
+    document.addEventListener('pointerup', (e) => up(e, true), true);
+    document.addEventListener('pointercancel', (e) => up(e, false), true);
+  })();
+  </script>
