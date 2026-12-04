@@ -1,35 +1,31 @@
-/* ---- スマホの下の帯:＋をまん中に(2026-12-04 オーナーの依頼) ----
-   並び:タスク・トーク|ホーム|カレンダー・ニュース。＋の丸はホームの真上で、バーのふちにのる。
-   ホームは絵と字を横に並べてバーの下の段に置き、＋とホームの押す場所が重ならないようにする。PC(900px以上)は変えない */
+/* ---- スマホの下の帯(2026-12-04 オーナーの依頼):ふちから浮かせた角丸の帯。まん中は「山」にのった＋、その真下がホーム ----
+   並び:タスク・トーク|ホーム(上に＋)|カレンダー・ニュース。帯は左右12px・下10px(iPhoneは下のバーの上)あけ、高さ68px。
+   ホームはほかのタブと同じ形・同じ大きさで、字の高さは5つそろう。＋とホームの押す場所は重ならない。PC(900px以上)は変えない */
 @media (max-width: 899.98px) {
-  html body #homeView .g-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+  html body #homeView .g-nav { --nav-b: max(10px, env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; bottom: var(--nav-b); height: 68px; padding: 0 6px; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; overflow: visible; border-radius: 34px; }
+  html body #homeView .g-nav::before { border: 1px solid rgba(17, 24, 39, .07); border-radius: 34px; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 28px rgba(17, 24, 39, .13), 0 2px 6px rgba(17, 24, 39, .06); }
+  /* 山:帯のふちが、まん中だけなめらかに盛り上がる(押しても何も起きない飾り) */
+  html body #homeView .g-nav::after { content: ""; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: -45px; width: 136px; height: 46px; transform: translateX(-50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='46' viewBox='0 0 136 46'%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5V46H0z' fill='%23fff'/%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5' fill='none' stroke='rgba(17,24,39,.08)'/%3E%3C/svg%3E") no-repeat; filter: drop-shadow(0 -4px 6px rgba(17, 24, 39, .05)); }
   html body #homeView .g-nav a[data-tab="tasks"] { order: 1; }
   html body #homeView .g-nav a[data-tab="talk"] { order: 2; }
   html body #homeView .g-nav a[data-tab="home"] { order: 3; }
   html body #homeView .g-nav a[data-tab="cal"] { order: 4; }
   html body #homeView .g-nav a[data-tab="news"] { order: 5; }
-  /* ＋:直径52pxの丸。下の端がバーの上のふちから28px下(半分ほどバーにのる) */
-  html body #homeView .g-nav .g-add { position: absolute; z-index: 2; left: 50%; right: auto; top: -24px; bottom: auto; transform: translateX(-50%); width: 52px; height: 52px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, #C8417A, #A82C5E); color: #fff; box-shadow: 0 0 0 4px var(--surface, #fff), 0 2px 4px rgba(184, 51, 106, .28), 0 8px 18px rgba(184, 51, 106, .30); -webkit-tap-highlight-color: transparent; }
+  html body #homeView .g-nav a { min-height: 0; padding: 0; justify-content: center; gap: 3px; }
+  html body #homeView .g-nav a svg { width: 56px; height: 30px; padding: 4px 0; }
+  /* ＋:直径48pxの丸。山の上にのり、下の端は帯の上のふちから6px下 */
+  html body #homeView .g-nav .g-add { position: absolute; z-index: 2; left: 50%; right: auto; top: -42px; bottom: auto; transform: translateX(-50%); width: 48px; height: 48px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, #C8417A, #A82C5E); color: #fff; box-shadow: 0 2px 4px rgba(184, 51, 106, .28), 0 8px 18px rgba(184, 51, 106, .30); -webkit-tap-highlight-color: transparent; }
   html body #homeView .g-nav .g-add:hover { background: linear-gradient(160deg, #C8417A, #A82C5E); filter: none; }
   html body #homeView .g-nav .g-add:active { transform: translateX(-50%) scale(.94); }
   html body #homeView .g-nav .g-add svg { width: 24px; height: 24px; padding: 0; margin: 0; background: none; box-shadow: none; color: #fff; stroke: #fff; stroke-width: 2.2; }
   html body #homeView .g-nav .g-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  html body #homeView .g-nav .g-add:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
-  /* ホーム:押す場所は＋の丸の下からバーの下まで(列の幅いっぱい)。見た目は絵と字を横に並べた小さな帯 */
-  html body #homeView .g-nav a[data-tab="home"] { flex-direction: row; align-self: stretch; align-items: flex-end; justify-content: center; gap: 0; padding: 0 0 calc(4px + env(safe-area-inset-bottom, 0px)); margin-top: 26px; margin-bottom: calc(-4px - env(safe-area-inset-bottom, 0px)); min-height: 0; }
-  html body #homeView .g-nav a[data-tab="home"]::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); width: min(64px, calc(100% - 2px)); height: 26px; transform: translateX(-50%); border-radius: var(--r-full, 999px); background: transparent; transition: background-color var(--t-base, .2s) var(--ease, ease); }
-  html body #homeView .g-nav a[data-tab="home"] svg { width: 20px; height: 20px; padding: 0; margin: 0 1px 3px 0; background: none; }
-  html body #homeView .g-nav a[data-tab="home"] span { line-height: 26px; }
-  html body #homeView .g-nav a[data-tab="home"][aria-current="page"] svg, html body #homeView .g-nav a[data-tab="home"]:active svg { background: none; transform: none; }
-  html body #homeView .g-nav a[data-tab="home"][aria-current="page"]::before { background: var(--accent-soft); }
-  html body #homeView .g-nav a[data-tab="home"]:active::before { background: var(--fill, rgba(0, 0, 0, .06)); }
-}
-/* ＋の丸がバーから上に24px出るぶん、バーのすぐ上に出る物(入力欄・まとめて操作・知らせ・中身の下の余白)を同じだけ上げる */
-@media (max-width: 899.98px) {
-  html body #homeView { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
-  html body #homeView .ai-form { padding-bottom: 38px; }
-  html body #homeView .dbt-form { padding-bottom: 36px; }
-  html body #homeView .aa-bulk { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
-  html body #homeView .dbt-m, html body #homeView .dbt-now { scroll-margin-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
-  html body .htoast { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+  html body #homeView .g-nav .g-add:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+  /* ホーム:絵の帯をほかより少し低くして(30→24px)、＋の丸とのすき間をとる。字の高さはほかと同じ */
+  html body #homeView .g-nav a[data-tab="home"] svg { height: 24px; padding-top: 1px; padding-bottom: 1px; margin-top: 6px; }
+  /* 帯の上に出る物(＋の山・入力欄・まとめて操作・知らせ・中身の下の余白)を、帯と山のぶん上げる */
+  html body #homeView { padding-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
+  html body #homeView .ai-form, html body #homeView .dbt-form { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 68px); padding-bottom: 52px; }
+  html body #homeView .aa-bulk { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 124px); }
+  html body #homeView .dbt-m, html body #homeView .dbt-now { scroll-margin-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
+  html body .htoast { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 126px); }
 }
