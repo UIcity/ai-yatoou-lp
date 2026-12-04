@@ -1,0 +1,12 @@
+@media (max-width: 899.98px) {
+  html body #homeView .g-nav { height: 74px; border-radius: 37px; }
+  html body #homeView .g-nav::before { border-radius: 37px; }
+  html body #homeView .g-nav a svg { width: 58px; height: 34px; padding: 5px 0; }
+  html body #homeView .g-nav a span { font-size: 11.5px; }
+  html body #homeView .g-nav a[data-tab="home"] svg { height: 27px; padding-top: 1.5px; padding-bottom: 1.5px; margin-top: 7px; }
+  html body #homeView { padding-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 138px); }
+  html body #homeView .ai-form, html body #homeView .dbt-form { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 74px); }
+  html body #homeView .aa-bulk { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 130px); }
+  html body #homeView .dbt-m, html body #homeView .dbt-now { scroll-margin-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 138px); }
+  html body .htoast { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
+}
