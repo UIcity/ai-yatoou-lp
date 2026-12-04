@@ -220,6 +220,15 @@ function loadSR(store, who) {
   ok([...store.docs.entries()].some(([k, d]) => k.startsWith('mgmt/') && JSON.stringify(d).includes('500000')), 'money tab in owner store');
   const t13 = await ma.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'REF' });
   ok(t13.payload.sheets.some((x) => x.properties.title === '案件一覧'), 'reform titles still visible');
+  // 14. 古い画面の札(r なし)は取り上げる。新しい画面の札(r:6)は待つ
+  const LP = 'appdata/g-sheets/x/lease';
+  store.docs.set(LP, { id: 'oldpage', until: Date.now() + 7 * 864e5, who: '止める札' });
+  await owner.syncNow(); await tick(50);
+  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 6, 'new page takes lease from old/stop lease: ' + JSON.stringify(store.docs.get(LP)));
+  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 3600e3, who: 'x', r: 6 });
+  await owner.syncNow(); await tick(50);
+  ok(store.docs.get(LP).id === 'newpage2', 'new page waits for another new page');
+  store.docs.delete(LP);
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

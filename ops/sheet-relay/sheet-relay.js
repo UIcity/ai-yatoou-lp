@@ -304,8 +304,9 @@
   async function lease() {
     const ref = BR.M.db.doc(`${BASE.sh}/x/lease`);
     const s = await ref.get().catch(() => null), v = s && s.exists ? s.data() : null;
-    if (v && v.id !== BR.tabId && v.until > Date.now()) return false;
-    await ref.set({ id: BR.tabId, until: Date.now() + 5 * 60e3, who: BR.M.name || '' });
+    /* r:6 の印がない札は、直す前の古い画面(PINやお金のタブを写してしまう)か、それを止めるための札。新しい画面はそれを待たずに取る(2026-12-04) */
+    if (v && v.id !== BR.tabId && v.until > Date.now() && v.r >= 6) return false;
+    await ref.set({ id: BR.tabId, until: Date.now() + 5 * 60e3, who: BR.M.name || '', r: 6 });
     if (v && v.id === BR.tabId) return true;
     await new Promise((r) => setTimeout(r, 900));
     const s2 = await ref.get().catch(() => null);
