@@ -29,3 +29,17 @@
   html body #homeView .dbt-m, html body #homeView .dbt-now { scroll-margin-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
   html body .htoast { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 126px); }
 }
+
+/* 下の帯を目立たせる(2026-12-04 オーナーの依頼):白い画面と分かれて見えるよう、帯を濃い色にする。今いる場所は青い帯と白い字 */
+@media (max-width: 899.98px) {
+  html body #homeView nav.g-nav::before { background: #1D2029; border-color: rgba(255, 255, 255, .06); box-shadow: 0 12px 30px rgba(17, 24, 39, .28), 0 3px 8px rgba(17, 24, 39, .14); }
+  html body #homeView nav.g-nav::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='46' viewBox='0 0 136 46'%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5V46H0z' fill='%231D2029'/%3E%3C/svg%3E") no-repeat; filter: drop-shadow(0 -3px 6px rgba(17, 24, 39, .10)); }
+  html body #homeView nav.g-nav a { color: rgba(255, 255, 255, .66); }
+  html body #homeView nav.g-nav a[aria-current="page"] { color: #fff; }
+  html body #homeView nav.g-nav a[aria-current="page"] svg { background: var(--accent, #2156D9); }
+  html body #homeView nav.g-nav a:active svg { background: rgba(255, 255, 255, .12); }
+  html body #homeView nav.g-nav a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 12px; }
+  html body #homeView nav.g-nav .tab-n { box-shadow: 0 0 0 2px #1D2029; }
+  html body #homeView nav.g-nav .tab-dot { background: #6E97FF; box-shadow: 0 0 0 2px #1D2029; }
+  html body #homeView nav.g-nav .g-add { box-shadow: 0 0 0 3px #1D2029, 0 6px 16px rgba(184, 51, 106, .45); }
+}
