@@ -47,7 +47,7 @@
   const colA = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   const fail = (code, message) => { const e = new Error(message || code); e.code = code; return e; };
   /* 取次ぎ役の札の版。出すたびに1つ上げる。古い版の画面は、この札を見ると止まる */
-  const REV = 8;
+  const REV = 9;
   /* 正本の切り替え:sysconf/relay {mode:'db', synced} (書けるのは管理する人だけ) */
   const MODE = { v: null, doc: {} };
   let modeP = null;
@@ -118,6 +118,8 @@
     if (op.tool === 'update_values') writeGrid(rows, R, op.values);
     else if (op.tool === 'append_values') appendGrid(rows, R, op.values);
     else if (op.tool === 'batch_clear_values') clearGrid(rows, R);
+    /* 持ち主の画面が計算した値(持ち主だけのタブを使う式)。式はそのまま */
+    else if (op.tool === 'calc_values') for (const x of op.values || []) if (Array.isArray(x)) putCell(rows, x[0], x[1], str(x[2]));
   }
   /* 書く行の「その行らしさ」(書かない欄の、空でない値を2つまで)。取次ぎ役が、本物の表の同じ行か確かめるのに使う */
   function guardOf(rows, R, values) {
@@ -348,7 +350,8 @@
     }
     if (tool === 'get_values') {
       const st = await tabState(M, sid, R.tab);
-      const values = readGrid(st.rows, R);
+      /* 計算式の表は、この画面で計算してから返す */
+      const values = readGrid(isFx(sid) ? await fxRows(M, sid, R.tab, st, {}) : st.rows, R);
       return values.length ? { range: input.range, majorDimension: 'ROWS', values } : { range: input.range, majorDimension: 'ROWS' };
     }
     if (tool === 'update_values' || tool === 'append_values') {
@@ -388,7 +391,7 @@
   }
 
   /* ================= 持ち主の画面:取次ぎ役 ================= */
-  const BR = { on: false, real: null, M: null, busy: false, timer: 0, soon: 0, lastTitles: 0, last: 0, lastErr: '', touched: new Map(), tabs: new Map(), metas: new Map(), tabId: Math.random().toString(36).slice(2), unsub: [] };
+  const BR = { on: false, real: null, M: null, busy: false, timer: 0, soon: 0, lastTitles: 0, last: 0, lastErr: '', touched: new Map(), tabs: new Map(), metas: new Map(), tabId: Math.random().toString(36).slice(2), unsub: [], fxTried: new Set(), fxRef: 0 };
   const rcall = async (tool, input) => payloadOf(await BR.real.callTool(SERVER, tool, input, { cache: false }));
   function soon(ms) { clearTimeout(BR.soon); BR.soon = setTimeout(() => cycle(false), ms == null ? 4000 : ms); }
   async function lease(B, name) {
@@ -441,6 +444,11 @@
       if (e && e.code === 'tool_error') { await ref.set({ k: key, sid, tab, err: String(e.message || 'この表のタブを読めませんでした').slice(0, 200), at: Date.now(), done: doneIds }); BR.metas.set(key, { at: Date.now() }); return; }
       throw e;
     }
+    return storeTab(tier, sid, tab, rows, doneIds, old);
+  }
+  /* 写しを置く(表から読んだ行、または計算式の表を移すときに読んだ行) */
+  async function storeTab(tier, sid, tab, rows, doneIds, old) {
+    const B = BASE[tier], key = tabKey(sid, tab), ref = BR.M.db.doc(`${B}/t/${key}`);
     const hc = hideCols(rows[0], sid, tab); HIDE.set(key, hc);
     /* 住所などの値は、持ち主だけの置き場にも残す(置き場が正本になっても、持ち主には見える) */
     const pc = privCols(rows[0], sid, tab);
@@ -526,6 +534,260 @@
       }
       return left;
   }
+  /* ================= 計算式の表(置き場が正本のとき。2026-12-04) ================= */
+  /* 計算式は、タブごとに f/<タブ> に置く(式の形と、表示の形)。読むときに、その画面で計算する(apps/formula.js)。
+     Googleの表で動いていた計算を、そのまま置き場で動かす。移すときは、Googleの表示と同じになるかを確かめてから移す */
+  const FX_V = 1;
+  const isFx = (sid) => dbReady(sid) && ((MODE.doc && Array.isArray(MODE.doc.fx) && MODE.doc.fx) || []).includes(sid);
+  let fxP = null;
+  function fxLib() {
+    if (window.__FX) return Promise.resolve(window.__FX);
+    if (!fxP) {
+      fxP = new Promise((res, rej) => {
+        const no = (code) => { fxP = null; rej(fail(code, '計算のしくみを読み込めませんでした。少し待ってから、もう一度開いてください')); };
+        try {
+          const d = window.document, s = d.createElement('script');
+          s.src = 'apps/formula.js?v=' + FX_V; s.async = true;
+          s.onload = () => (window.__FX ? res(window.__FX) : no('tool_error'));
+          s.onerror = () => no('server_unavailable');
+          d.head.appendChild(s);
+        } catch { no('tool_error'); }
+      });
+    }
+    return fxP;
+  }
+  /* 式が使うタブの名前(読めない式は、何も使わないとみなす) */
+  const REFS = new Map();
+  function refsOf(FX, tpl, r) {
+    let v = REFS.get(tpl);
+    if (v) return v;
+    v = new Set();
+    try {
+      const walk = (n) => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        if (n.t === 'ref' && typeof n.sheet === 'string' && n.sheet) v.add(n.sheet);
+        if (n.t === 'sref' && n.table) v.add('[' + n.table + ']');
+        for (const k of Object.keys(n)) { const x = n[k]; if (x && typeof x === 'object') walk(x); }
+      };
+      walk(FX.parse(FX.fromTemplate(tpl, r)));
+    } catch { /* 読めない式 */ }
+    REFS.set(tpl, v);
+    return v;
+  }
+  const depsOf = (FX, fs, self) => { const s = new Set(); for (const e of (fs && fs.f) || []) for (const t of refsOf(FX, e.tpl, e.r1)) if (t !== self) s.add(t); return [...s]; };
+  /* 札が式をどう変えるか。「=」で始まる値は式。ほかの値を書く・消すと、そこの式は消える(Googleの表と同じ) */
+  function fxEdits(o, rows) {
+    const out = [];
+    if (o.tool === 'batch_clear_values') { const R = parseRange(o.range); out.push({ cut: [R.r1 - 1, R.r2 - 1, R.c1 - 1, R.c2 - 1] }); return out; }
+    if (o.tool !== 'update_values' && o.tool !== 'append_values') return out;
+    const R = parseRange(o.range), r0 = o.tool === 'append_values' ? lastRow(rows) : R.r1 - 1;
+    (o.values || []).forEach((vr, i) => (vr || []).forEach((v, j) => {
+      if (v === null || v === undefined) return;
+      const r = r0 + i, c = R.c1 - 1 + j, s = str(v);
+      out.push(s.charAt(0) === '=' && s.length > 1 ? { set: [r, c, s] } : { cut: [r, r, c, c] });
+    }));
+    return out;
+  }
+  function fxApply(FX, fs, edits) {
+    let f = (fs && fs.f) || [], changed = false;
+    for (const e of edits) {
+      const [r1, r2, c1, c2] = e.set ? [e.set[0], e.set[0], e.set[1], e.set[1]] : e.cut;
+      if (f.some((x) => x.c >= c1 && x.c <= c2 && x.r2 >= r1 && x.r1 <= r2)) {
+        const n = [];
+        for (const x of f) {
+          if (x.c < c1 || x.c > c2 || x.r2 < r1 || x.r1 > r2) { n.push(x); continue; }
+          if (x.r1 < r1) n.push({ ...x, r2: r1 - 1 });
+          if (x.r2 > r2) n.push({ ...x, r1: r2 + 1 });
+        }
+        f = n; changed = true;
+      }
+      if (e.set) { try { f = f.concat([{ c: e.set[1], r1: e.set[0], r2: e.set[0], tpl: FX.toTemplate(e.set[2], e.set[0]) }]); changed = true; } catch { /* 式として読めない値は、ただの文字 */ } }
+    }
+    return changed ? { ...(fs || {}), f } : fs;
+  }
+  /* 見られないタブ(持ち主だけのタブ)を使う式は計算しない。置き場の値(持ち主の画面が計算した値)のまま使う */
+  function fxFreeze(FX, fs, missing) {
+    const frozen = [], keep = [];
+    for (const e of fs.f || []) ([...refsOf(FX, e.tpl, e.r1)].some((t) => missing.has(t)) ? frozen : keep).push(e);
+    if (!frozen.length) return fs;
+    /* その式があふれ出した所(右と下)も、置き場の値のまま。ほかの式のあふれと重なる行は、式の行より上だけ残す */
+    let sp = (fs.spill || []).map((s) => s.slice());
+    for (const e of frozen) {
+      if (e.r1 !== e.r2) continue;
+      const has = (c, r) => sp.some((s) => s[0] === c && s[1] <= r && r <= s[2]);
+      /* あふれる式か:すぐ下か、すぐ右があふれの所 */
+      if (!has(e.c, e.r1 + 1) && !has(e.c + 1, e.r1)) continue;
+      /* 右の列は全部(あふれの中に空の列があっても続くので、幅は決めない)。式の行より上は残す */
+      const w = Infinity;
+      const n = [];
+      for (const s of sp) {
+        const from = s[0] === e.c ? e.r1 + 1 : s[0] > e.c && s[0] <= w ? e.r1 : Infinity;
+        if (from > s[2]) { n.push(s); continue; }
+        if (s[1] < from) n.push([s[0], s[1], from - 1]);
+      }
+      sp = n;
+    }
+    return { ...fs, f: keep, spill: sp };
+  }
+  /* 計算式の控え:f/<タブ> {g, n, at, deps}、f/<タブ>_<g>_<i> {s:JSONの一部} */
+  const FXS = new Map();
+  async function specOf(M, sid, tab, gb) {
+    const B = BASE[tierOf(sid, tab)], key = tabKey(sid, tab), c = FXS.get(key);
+    /* 写しが書き直されたら(たたんだら)、式も変わったかもしれないので読み直す */
+    if (c && Date.now() - c.t < 60000 && (gb === undefined || c.gb === gb)) return c.v;
+    const s = await M.db.doc(`${B}/f/${key}`).get().catch((e) => { if (denied(e)) return null; throw e; });
+    const meta = s && s.exists ? s.data() : null;
+    if (!meta) { FXS.set(key, { t: Date.now(), gb, v: null }); return null; }
+    if (c && c.v && c.v.at === meta.at && c.v.g === meta.g) { c.t = Date.now(); c.gb = gb; return c.v; }
+    const parts = await Promise.all(Array.from({ length: meta.n || 0 }, (_, i) => M.db.doc(`${B}/f/${key}_${meta.g}_${i}`).get()));
+    if (!parts.every((p) => p && p.exists)) throw fail('broken', '計算式の控えの一部が見つかりません');
+    const v = { at: meta.at, g: meta.g, spec: JSON.parse(parts.map((p) => p.data().s || '').join('')), deps: meta.deps || [] };
+    FXS.set(key, { t: Date.now(), gb, v });
+    return v;
+  }
+  async function putSpec(B, sid, tab, spec, deps) {
+    const db = BR.M.db, key = tabKey(sid, tab), ref = db.doc(`${B}/f/${key}`);
+    const old = await ref.get().then((s) => (s.exists ? s.data() : null), () => null);
+    const json = JSON.stringify(spec), g = ((old && old.g) || 0) + 1, n = Math.max(1, Math.ceil(json.length / CHUNK));
+    for (let i = 0; i < n; i++) await db.doc(`${B}/f/${key}_${g}_${i}`).set({ k: key, g, s: json.slice(i * CHUNK, (i + 1) * CHUNK) });
+    await ref.set({ v: 1, k: key, sid, tab, g, n, deps, at: Date.now() });
+    FXS.delete(key);
+    if (old && old.g) for (let i = 0; i < (old.n || 0); i++) db.doc(`${B}/f/${key}_${old.g}_${i}`).delete().catch(() => null);
+  }
+  /* 1つのタブを計算する。使うタブも読む。base:true は、まだたたんでいない札を入れない(置き場に書き戻す用) */
+  const FXR = new Map();
+  async function fxRows(M, sid, tab, st, opt) {
+    const base = !!(opt && opt.base), asMember = !!(opt && opt.member);
+    const FX = await fxLib();
+    const gOf = (s) => (s && s.ent && s.ent.meta && s.ent.meta.g) || 0;
+    const sp = await specOf(M, sid, tab, gOf(st));
+    if (!sp) return base ? st.ent.base || [] : st.rows;
+    const got = new Map([[tab, st]]), specs = new Map([[tab, sp]]), missing = new Set(), queue = [...sp.deps];
+    while (queue.length) {
+      const t = queue.shift();
+      if (got.has(t) || missing.has(t)) continue;
+      if (t.charAt(0) === '[' || (tierOf(sid, t) === 'adm' && (!M.owner || asMember))) { missing.add(t); continue; }
+      try { const s2 = await tabState(M, sid, t); got.set(t, s2); const p = await specOf(M, sid, t, gOf(s2)); if (p) { specs.set(t, p); queue.push(...p.deps); } }
+      catch { missing.add(t); }
+    }
+    const stamp = [...got].map(([t, s]) => `${t}:${(s.ent.meta && s.ent.meta.g) || 0}:${base ? '' : [...s.ent.ops.keys()].join(',')}`).join('|') + '|' + [...specs.values()].map((p) => p.at + '.' + p.g).join(',') + '|' + Math.floor(Date.now() / 60000) + (base ? 'b' : '') + (asMember ? 'm' : '');
+    const ck = sid + '\n' + tab + (asMember ? '\nm' : ''), hit = FXR.get(ck);
+    if (hit && hit.stamp === stamp) return hit.rows;
+    const tabs = {};
+    for (const [t, s] of got) {
+      const p = specs.get(t);
+      let fs = p ? p.spec.f : { f: [] };
+      const rows = (s.ent.base || []).map((r) => (Array.isArray(r) ? r.slice() : []));
+      if (!base) for (const o of pending(s.ent)) { try { if (p) fs = fxApply(FX, fs, fxEdits(o, rows)); applyOp(rows, o); } catch { /* 読めない札は飛ばす */ } }
+      if (missing.size) fs = fxFreeze(FX, fs, missing);
+      tabs[t] = { rows: base ? rows : s.rows.map((r) => r.slice()), f: fs, fmt: (p && p.spec.fmt) || { c: {}, x: {} } };
+    }
+    const out = FX.recalc({ tabs }, { now: new Date() })[tab] || [];
+    FXR.set(ck, { stamp, rows: out });
+    return out;
+  }
+  /* 持ち主の画面:社員が計算できない式(持ち主だけのタブを使う式)の値を、札にして社員の写しに入れる(5分に1回まで。お金のタブが変わったらすぐ) */
+  async function fxRefresh() {
+    if (!BR.M.owner || Date.now() - BR.fxRef < 5 * 60e3) return;
+    BR.fxRef = Date.now();
+    const FX = await fxLib();
+    await sleep(1500); /* たたんだ写しが、この画面に届くのを待つ */
+    for (const sid of (MODE.doc && MODE.doc.fx) || []) {
+      if (!isFx(sid) || tierOf(sid) === 'adm') continue;
+      const t = await titleState(BR.M, sid).catch(() => null);
+      for (const { title } of (t && t.titles) || []) {
+        if (tierOf(sid, title) !== 'sh') continue;
+        const st = await tabState(BR.M, sid, title).catch(() => null);
+        const sp = st && (await specOf(BR.M, sid, title, (st.ent.meta && st.ent.meta.g) || 0).catch(() => null));
+        const adm = new Set(((sp && sp.deps) || []).filter((d) => d.charAt(0) !== '[' && tierOf(sid, d) === 'adm'));
+        if (!adm.size) continue;
+        /* 社員の画面と同じ計算(持ち主だけのタブなし)と、全部ありの計算を比べ、ちがう所を入れる */
+        const full = await fxRows(BR.M, sid, title, st, {}), mem = await fxRows(BR.M, sid, title, st, { member: true }), cells = [];
+        for (let r = 0; r < Math.max(full.length, mem.length); r++) for (let c = 0; c < Math.max((full[r] || []).length, (mem[r] || []).length); c++) { const a = str((full[r] || [])[c]); if (a !== str((mem[r] || [])[c])) cells.push([r, c, a]); }
+        if (cells.length) await putOp(BR.M, st, { sid, tab: title, tool: 'calc_values', range: '', values: cells });
+      }
+    }
+  }
+  /* 計算式の表を置き場へ移す(持ち主の画面)。表を全部読み、計算がGoogleの表示と同じになるのを確かめてから、keep から外す */
+  async function fxMigrate(sid) {
+    const FX = await fxLib();
+    const p = await rcall('get_spreadsheet', { spreadsheetId: sid, fields: ['sheets.properties.sheetId', 'sheets.properties.title', 'sheets.tables'] });
+    const sh = (p && p.sheets) || [];
+    if (!sh.length) throw fail('tool_error', '表のタブが読めませんでした');
+    if (sh.some((x) => Array.isArray(x.tables) && x.tables.length)) throw fail('fx_table', 'テーブル(フォームの回答など)がある表は、まだ移せません');
+    const titles = sh.map((x) => ({ id: x.properties.sheetId, title: x.properties.title }));
+    const book = { tabs: {} }, gtBy = {};
+    let reads = 1;
+    for (const t of titles) {
+      if (++reads % 20 === 0) await sleep(30000); /* Googleの読み込みの上限(1分60回)を超えないように */
+      const g = await rcall('get_spreadsheet', { spreadsheetId: sid, ranges: [q(t.title)], includeGridData: true, fields: ['sheets.data.rowData.values.userEnteredValue', 'sheets.data.rowData.values.formattedValue'] });
+      const rd = [];
+      for (const s of (g && g.sheets) || []) for (const d of s.data || []) for (const r of d.rowData || []) rd.push(r);
+      const grid = rd.map((r) => ((r && r.values) || []).map((v) => (v && v.userEnteredValue) || null));
+      const gt = cleanRows(rd.map((r) => ((r && r.values) || []).map((v) => (v && v.formattedValue != null ? v.formattedValue : ''))));
+      gt.forEach((r) => { while (r.length && r[r.length - 1] === '') r.pop(); });
+      book.tabs[t.title] = { rows: gt.map((r) => r.slice()), f: FX.extract(grid, gt) };
+      gtBy[t.title] = gt;
+    }
+    const now = new Date();
+    FX.learnFormats(book, gtBy, { now, year: Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(now)) });
+    /* 確かめる:この画面の計算が、Googleの表示と同じか(NOW・RANDの式はのぞく) */
+    const out = FX.recalc(book, { now });
+    let cells = 0, bad = 0; const where = [];
+    for (const t of Object.keys(gtBy)) {
+      const gt = gtBy[t], o = out[t] || [], fm = FX.expand(book.tabs[t].f), nr = Math.max(gt.length, o.length);
+      for (let r = 0; r < nr; r++) {
+        const nc = Math.max((gt[r] || []).length, (o[r] || []).length);
+        for (let c = 0; c < nc; c++) {
+          const a = str((gt[r] || [])[c]), b = str((o[r] || [])[c]);
+          if (a === '' && b === '') continue;
+          const f = fm.get(r + ',' + c);
+          if (f && /\b(NOW|RAND|RANDBETWEEN)\s*\(/i.test(f)) continue;
+          cells++;
+          if (a !== b) { bad++; if (where.length < 5) where.push(`${t}!${colA(c + 1)}${r + 1}`); }
+        }
+      }
+    }
+    const rep = { sid, at: Date.now(), tabs: titles.length, cells, bad, where };
+    if (bad > cells * 0.001) throw Object.assign(fail('fx_mismatch', `計算がGoogleの表示と${bad}か所ちがったので、移しませんでした(${where.join('、')})`), { rep });
+    /* 置く:写し(Googleの表示)と、計算式の控え。タブの一覧も */
+    for (const t of titles) {
+      const tier = tierOf(sid, t.title), B = BASE[tier], key = tabKey(sid, t.title);
+      const old = await BR.M.db.doc(`${B}/t/${key}`).get().then((s) => (s.exists ? s.data() : null), () => null);
+      await storeTab(tier, sid, t.title, gtBy[t.title], [], old && !old.err ? old : null);
+      const fs = book.tabs[t.title].f;
+      if ((fs.f || []).length || (fs.spill || []).length) await putSpec(B, sid, t.title, { f: fs, fmt: book.tabs[t.title].fmt }, depsOf(FX, fs, t.title));
+      else await BR.M.db.doc(`${B}/f/${key}`).delete().catch(() => null);
+    }
+    await BR.M.db.doc(`${BASE[tierOf(sid)]}/s/${sidKey(sid)}`).set({ k: sidKey(sid), sid, titles, at: Date.now(), done: [] });
+    /* 切り替える:keep から外し、fx に入れる(このあとの書き込みは置き場だけ) */
+    const ref = BR.M.db.doc('sysconf/relay'), cur = ((await ref.get()).data()) || {};
+    await ref.update({ keep: (cur.keep || []).filter((x) => x !== sid), move: (cur.move || []).filter((x) => x !== sid), fx: [...new Set([...(cur.fx || []), sid])] });
+    return rep;
+  }
+  async function fxMove() {
+    const keep = (MODE.doc && MODE.doc.keep) || [], mv = ((MODE.doc && MODE.doc.move) || []).filter((s) => keep.includes(s) && !BR.fxTried.has(s));
+    if (!mv.length) return;
+    const sid = mv[0];
+    /* その表への書き込みが、Googleの表に全部入ってから移す */
+    for (const tier of TIERS) {
+      const s = await BR.M.db.collection(`${BASE[tier]}/o`).where('st', '==', 'new').get().catch(() => null);
+      if (s && s.docs.some((d) => d.data().sid === sid)) return;
+    }
+    BR.fxTried.add(sid);
+    let rep;
+    try { rep = await fxMigrate(sid); rep.ok = true; }
+    catch (e) {
+      rep = { ...((e && e.rep) || { sid, at: Date.now() }), ok: false, err: String((e && (e.message || e.code)) || e).slice(0, 300) };
+      if (e && ['server_unavailable', 'upstream_error', 'rate_limited', 'timeout', 'needs_reauth', 'server_not_connected'].includes(e.code)) BR.fxTried.delete(sid);
+    }
+    try {
+      const ref = BR.M.db.doc(`${BASE.adm}/x/fx`), s = await ref.get(), all = (s && s.exists && s.data()) || {};
+      all[sidKey(sid)] = rep;
+      await ref.set(all);
+    } catch { /* 記録できなくても止めない */ }
+  }
   /* ================= 置き場が正本のとき ================= */
   async function dbCycle() {
     if (!dbReady()) {
@@ -547,11 +809,16 @@
     let err = '';
     /* まだGoogleが正本の表(keep)は、これまでどおり持ち主の画面が突き合わせる */
     if (BR.real && BR.M.owner && ((await sheetsCycle(false, 0)) === false)) err = 'ほかの画面が取次ぎ役をしています';
+    /* 計算式の表を、1回に1冊ずつ置き場へ移す(sysconf/relay の move) */
+    if (!err && BR.real && BR.M.owner) await fxMove();
     for (const tier of TIERS) {
       if (tier === 'adm' && !BR.M.owner) continue;
       if (!(await lease(BASE[tier], "fold"))) continue;
-      await compact(tier);
+      const nf = await compact(tier);
+      if (tier === 'adm' && nf) BR.fxRef = 0; /* お金のタブが変わった → すぐ書き直す */
     }
+    /* 持ち主だけのタブを使う式の値を、社員の写しに入れる(お金のタブをたたんだあと) */
+    if (BR.M.owner) await fxRefresh().catch((e) => { err = err || '計算式の値の書き直し:' + String((e && (e.message || e.code)) || e).slice(0, 120); });
     BR.last = Date.now(); BR.lastErr = err;
   }
   /* みんなの書き込み(札)を、写しにたたみこむ。札を書いた順に当てる */
@@ -572,6 +839,7 @@
         for (const o of ops) if (o.st !== 'done') await db.doc(`${B}/o/${o.id}`).update({ st: 'failed', err, dt: Date.now() }).catch(() => null);
       }
     }
+    return n;
   }
   async function foldTab(B, k, ops) {
     const db = BR.M.db, ref = db.doc(`${B}/t/${k}`);
@@ -585,7 +853,12 @@
       rows = parts.flatMap((p) => p.data().rows || []);
     }
     rows = rows.map((r) => (Array.isArray(r) ? r.slice() : []));
-    for (const o of ops) if (o.st !== 'done') { try { applyOp(rows, o); } catch { /* 読めない札は飛ばす */ } }
+    /* 計算式の表:「=」で始まる値は式にする。式の所にふつうの値を書いたら、その式は消える(Googleの表と同じ) */
+    const fx = isFx(ops[0].sid) ? await fxLib() : null;
+    const sp = fx ? (await specOf(BR.M, ops[0].sid, ops[0].tab)) || { spec: { f: { f: [] }, fmt: {} }, deps: [] } : null;
+    let fs = sp && sp.spec.f;
+    for (const o of ops) if (o.st !== 'done') { try { if (fx) fs = fxApply(fx, fs, fxEdits(o, rows)); applyOp(rows, o); } catch { /* 読めない札は飛ばす */ } }
+    if (fx && fs !== sp.spec.f) await putSpec(B, ops[0].sid, ops[0].tab, { ...sp.spec, f: fs }, depsOf(fx, fs, ops[0].tab));
     rows = cleanRows(rows);
     const json = JSON.stringify(rows);
     if (json.length > MAX_JSON) throw fail('too_big', 'この表は大きすぎるので、これ以上書けません');
@@ -672,5 +945,5 @@
   }
   async function discard(tier, id) { const M = await me(); if (M) await M.db.doc(`${BASE[tier]}/o/${id}`).delete(); }
   async function retry(tier, id) { const M = await me(); if (M) { await M.db.doc(`${BASE[tier]}/o/${id}`).update({ st: 'new', err: '' }); soon(1000); } }
-  window.__SR = { wrap, tap, bridge, status, discard, retry, syncNow: () => cycle(true), _t: { parseRange, readGrid, writeGrid, appendGrid, clearGrid, applyOp, guardOf, chunks, tabKey, BR, C } };
+  window.__SR = { wrap, tap, bridge, status, discard, retry, syncNow: () => cycle(true), _t: { fxEdits, fxApply, fxFreeze, parseRange, readGrid, writeGrid, appendGrid, clearGrid, applyOp, guardOf, chunks, tabKey, BR, C } };
 })();

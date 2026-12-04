@@ -1,6 +1,7 @@
 // node test.js — 表の取次ぎの試し(にせの置き場・にせのGoogle表)
 const fs = require('fs');
-const SRC = fs.readFileSync(process.argv[2] || (__dirname + '/sr.js'), 'utf8');
+const SRC = fs.readFileSync(process.argv[2] || (__dirname + '/sheet-relay.js'), 'utf8');
+const FXLIB = require(require('path').resolve(process.argv[3] || (__dirname + '/formula.js')));
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,6 +33,7 @@ function dbFor(store, role) {
 }
 /* --- にせのGoogle表 --- */
 const SHEETS = { BOOK1: { '顧客マスタ': [['顧客ID', '顧客名', '状態'], ['C1', '山田', '新規'], ['C2', '佐藤', '商談']] }, KIN: { '勤怠記録': [['日付', '社員番号', '出勤']] }, MONEY: { 'マスタ': [['入金ID', '金額'], ['N1', '100']] }, REF: { '案件一覧': [['案件ID', '名前'], ['A1', '山本邸']], 'お金': [['日付', '金額'], ['2026-12-01', '500000']] } };
+const FORMS = {};
 SHEETS.KIN['従業員マスタ'] = [['社員番号', '氏名', 'PIN', '部署'], ['0001', '山田', '9999', '経営'], ['0002', '田中', '1111', '現場']];
 const colN = (a) => { let n = 0; for (const ch of a) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
 function realMcp() {
@@ -42,6 +44,11 @@ function realMcp() {
     async callTool(server, tool, input) {
       calls++; await tick(1);
       const b = SHEETS[input.spreadsheetId]; if (!b) throw Object.assign(new Error('no book'), { code: 'tool_error' });
+      if (tool === 'get_spreadsheet' && input.includeGridData) {
+        const t = pr(input.ranges[0]).tab, g = b[t] || [], fm = (FORMS[input.spreadsheetId] || {})[t] || {};
+        const cell = (v, r, c) => { const f = fm[r + ',' + c]; const o = {}; if (f) o.userEnteredValue = { formulaValue: f }; else if (v !== '' && v != null) o.userEnteredValue = /^-?\d+(\.\d+)?$/.test(v) ? { numberValue: Number(v) } : { stringValue: v }; if (v !== '' && v != null) o.formattedValue = v; return o; };
+        return { payload: { sheets: [{ data: [{ rowData: g.map((row, r) => ({ values: row.map((v, c) => cell(v, r, c)) })) }] }] } };
+      }
       if (tool === 'get_spreadsheet') return { payload: { sheets: Object.keys(b).map((t, i) => ({ properties: { sheetId: i, title: t } })) } };
       if (tool === 'update_spreadsheet') { b[input.requests[0].addSheet.properties.title] = []; return { payload: { replies: [{ addSheet: { properties: { sheetId: 9, title: input.requests[0].addSheet.properties.title } } }] } }; }
       if (tool === 'batch_clear_values') { for (const r of input.ranges) { const R = pr(r); const g = b[R.tab]; for (let i = R.r1 - 1; i < Math.min(g.length, R.r2); i++) for (let j = R.c1 - 1; j < Math.min((g[i] || []).length, R.c2); j++) g[i][j] = ''; } return { payload: {} }; }
@@ -56,7 +63,7 @@ function realMcp() {
   };
 }
 function loadSR(store, who) {
-  const w = { __SITE: { books: { kyaku: 'BOOK1', kintai: 'KIN', nyukin: 'MONEY', reform: 'REF' } }, claude: { use: async (k) => (k === 'db' ? dbFor(store, who.role) : k === 'user' ? { id: async () => who.id, name: async () => who.name, me: async () => ({ isOwner: who.role === 'owner' }), canEdit: async () => who.role === 'admin' || who.role === 'owner' } : null) } };
+  const w = { __FX: FXLIB, __SITE: { books: { kyaku: 'BOOK1', kintai: 'KIN', nyukin: 'MONEY', reform: 'REF', hachu: 'CALC', genba: 'BAD' } }, claude: { use: async (k) => (k === 'db' ? dbFor(store, who.role) : k === 'user' ? { id: async () => who.id, name: async () => who.name, me: async () => ({ isOwner: who.role === 'owner' }), canEdit: async () => who.role === 'admin' || who.role === 'owner' } : null) } };
   new Function('window', 'localStorage', SRC)(w, {});
   return w.__SR;
 }
@@ -220,20 +227,20 @@ function loadSR(store, who) {
   ok([...store.docs.entries()].some(([k, d]) => k.startsWith('mgmt/') && JSON.stringify(d).includes('500000')), 'money tab in owner store');
   const t13 = await ma.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'REF' });
   ok(t13.payload.sheets.some((x) => x.properties.title === '案件一覧'), 'reform titles still visible');
-  // 14. 古い版の札(r なし・r:6・r:7)は取り上げる。今の版の札(r:8)は、beat が新しい間は待つ
+  // 14. 古い版の札(r なし・r:6・r:7)は取り上げる。今の版の札(r:9)は、beat が新しい間は待つ
   const LP = 'appdata/g-sheets/x/lease';
   store.docs.set(LP, { id: 'oldpage', until: Date.now() + 7 * 864e5, who: '止める札' });
   await owner.syncNow(); await tick(50);
-  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 8 && store.docs.get(LP).until > Date.now() + 20 * 864e5, 'new page takes lease from old/stop lease, holds it long: ' + JSON.stringify(store.docs.get(LP)));
-  for (const r of [6, 7]) {
+  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 9 && store.docs.get(LP).until > Date.now() + 20 * 864e5, 'new page takes lease from old/stop lease, holds it long: ' + JSON.stringify(store.docs.get(LP)));
+  for (const r of [6, 7, 8]) {
     store.docs.set(LP, { id: 'v' + r + 'page', until: Date.now() + 3600e3, who: 'x', r });
     await owner.syncNow(); await tick(50);
-    ok(store.docs.get(LP).id !== 'v' + r + 'page' && store.docs.get(LP).r === 8, 'new page takes lease from previous release (r:' + r + ')');
+    ok(store.docs.get(LP).id !== 'v' + r + 'page' && store.docs.get(LP).r === 9, 'new page takes lease from previous release (r:' + r + ')');
   }
-  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 30 * 864e5, beat: Date.now(), who: 'x', r: 8 });
+  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 30 * 864e5, beat: Date.now(), who: 'x', r: 9 });
   await owner.syncNow(); await tick(50);
   ok(store.docs.get(LP).id === 'newpage2', 'new page waits for another live new page');
-  store.docs.set(LP, { id: 'newpage3', until: Date.now() + 30 * 864e5, beat: Date.now() - 6 * 60e3, who: 'x', r: 8 });
+  store.docs.set(LP, { id: 'newpage3', until: Date.now() + 30 * 864e5, beat: Date.now() - 6 * 60e3, who: 'x', r: 9 });
   await owner.syncNow(); await tick(50);
   ok(store.docs.get(LP).id !== 'newpage3', 'new page takes a lease whose page went quiet');
   store.docs.delete(LP);
@@ -331,6 +338,77 @@ function loadSR(store, who) {
   const r23 = await om.callTool('Google Sheets', 'get_values', { spreadsheetId: 'MONEY', range: "'マスタ'" });
   ok(r23.payload.values.length === 3 && !([...store.docs.keys()].some((k) => k.startsWith('mgmt/sheets/o/'))) && JSON.stringify(SHEETS.MONEY) === money0, 'owner folds owner-only book in store');
   const st23 = await owner.status(); ok(!st23.failed.length, 'no failed ops in store mode: ' + JSON.stringify(st23.failed.map((f) => f.err)));
+
+  // ===== 計算式の表(v10) =====
+  // 24. 計算式の表を移す:持ち主の画面が全部読み、計算が合うのを確かめてから keep から外す
+  SHEETS.CALC = { '明細': [['品目', '数量', '単価', '金額'], ['A', '2', '100', '200'], ['B', '3', '50', '150']], '集計': [['合計'], ['350']] };
+  FORMS.CALC = { '明細': { '1,3': '=B2*C2', '2,3': '=B3*C3' }, '集計': { '1,0': "=SUM('明細'!D:D)" } };
+  SHEETS.BAD = { 'シート1': [['x'], ['3']] }; FORMS.BAD = { 'シート1': { '1,0': '=1+1' } };
+  { const c0 = store.docs.get('sysconf/relay'); store.docs.set('sysconf/relay', { ...c0, keep: ['REF', 'CALC', 'BAD'], move: ['BAD', 'CALC'] }); store.notify(); }
+  await tick(30);
+  const calc0 = JSON.stringify(SHEETS.CALC);
+  for (let i = 0; i < 6 && (store.docs.get('sysconf/relay').move || []).includes('CALC'); i++) { await owner.syncNow(); await tick(60); }
+  const sc24 = store.docs.get('sysconf/relay');
+  ok((sc24.fx || []).includes('CALC') && !sc24.keep.includes('CALC') && !(sc24.move || []).includes('CALC'), 'formula book moved: ' + JSON.stringify(sc24));
+  const rep24 = store.docs.get('mgmt/sheets/x/fx') || {};
+  ok(Object.values(rep24).some((x) => x.sid === 'CALC' && x.ok && x.bad === 0 && x.cells > 0), 'move report ok: ' + JSON.stringify(rep24));
+  // 30. 計算がGoogleの表示と合わない表は移さない
+  ok(sc24.keep.includes('BAD') && !(sc24.fx || []).includes('BAD') && Object.values(rep24).some((x) => x.sid === 'BAD' && !x.ok && /ちがった/.test(x.err)), 'mismatching book refused and kept on google');
+  // 25. 社員が数を変えると、その場で計算し直す
+  const memF = loadSR(store, { id: 'f', name: 'Fさん', role: 'member' }); const mf = await memF.wrap(null);
+  let r25 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  ok(r25.payload.values[0][0] === '350', 'member reads computed total: ' + JSON.stringify(r25.payload.values));
+  await mf.callTool('Google Sheets', 'update_values', { spreadsheetId: 'CALC', range: "'明細'!B2", values: [['4']] });
+  r25 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  const d25 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'明細'!D2" });
+  ok(r25.payload.values[0][0] === '550' && d25.payload.values[0][0] === '400', 'recalc on pending write: ' + r25.payload.values[0][0] + ' / ' + d25.payload.values[0][0]);
+  // 26. たたんだあとも同じ。Googleの表は変わらない
+  await admS.syncNow(); await tick(80);
+  const memG = loadSR(store, { id: 'g', name: 'Gさん', role: 'member' }); const mg = await memG.wrap(null);
+  r25 = await mg.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  ok(r25.payload.values[0][0] === '550' && JSON.stringify(SHEETS.CALC) === calc0 && ![...store.docs.entries()].some(([k, d]) => k.startsWith('appdata/g-sheets/o/') && d.sid === 'CALC'), 'folded, recalculated, google untouched');
+  // 27. アプリが「=」で始まる式を書く → 式になる
+  await mf.callTool('Google Sheets', 'append_values', { spreadsheetId: 'CALC', range: "'明細'!A1", values: [['C', '1', '10', '=B4*C4']] });
+  r25 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'明細'!A4:D4" });
+  let t27 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  ok(r25.payload.values[0][3] === '10' && t27.payload.values[0][0] === '560', 'written formula computes (pending): ' + JSON.stringify(r25.payload.values) + ' ' + t27.payload.values[0][0]);
+  await admS.syncNow(); await tick(80);
+  const memH = loadSR(store, { id: 'h', name: 'Hさん', role: 'member' }); const mh = await memH.wrap(null);
+  r25 = await mh.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'明細'!D4" });
+  t27 = await mh.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  ok(r25.payload.values[0][0] === '10' && t27.payload.values[0][0] === '560', 'written formula kept after fold');
+  // 28. 式の所に値を書く → 式は消えて、その値になる
+  await mf.callTool('Google Sheets', 'update_values', { spreadsheetId: 'CALC', range: "'明細'!D2", values: [['999']] });
+  t27 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  ok(t27.payload.values[0][0] === '1159', 'value over formula (pending): ' + t27.payload.values[0][0]);
+  await admS.syncNow(); await tick(80);
+  await mf.callTool('Google Sheets', 'update_values', { spreadsheetId: 'CALC', range: "'明細'!B2", values: [['7']] });
+  const memI = loadSR(store, { id: 'i', name: 'Iさん', role: 'member' }); const mi = await memI.wrap(null);
+  r25 = await mi.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'明細'!D2" });
+  t27 = await mi.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });
+  ok(r25.payload.values[0][0] === '999' && t27.payload.values[0][0] === '1159', 'overwritten formula stays a value after fold: ' + r25.payload.values[0][0] + ' / ' + t27.payload.values[0][0]);
+  // 29. 持ち主だけのタブ(お金)を使う式:社員は持ち主の画面が計算した値。ほかの式は社員の画面で計算
+  SHEETS.REF['案件一覧'] = [['案件ID', '名前', '入金', '字数'], ['A1', '山本邸', '500000', '3']];
+  FORMS.REF = { '案件一覧': { '1,2': "=SUM('お金'!B:B)", '1,3': '=LEN(B2)' } };
+  { const c0 = store.docs.get('sysconf/relay'); store.docs.set('sysconf/relay', { ...c0, move: ['REF'] }); store.notify(); }
+  await tick(30);
+  for (let i = 0; i < 6 && (store.docs.get('sysconf/relay').move || []).includes('REF'); i++) { await owner.syncNow(); await tick(60); }
+  ok((store.docs.get('sysconf/relay').fx || []).includes('REF'), 'reform-like book moved');
+  let r29 = await mi.callTool('Google Sheets', 'get_values', { spreadsheetId: 'REF', range: "'案件一覧'!A2:D2" });
+  ok(r29.payload.values[0][2] === '500000' && r29.payload.values[0][3] === '3', 'member sees owner-computed money total: ' + JSON.stringify(r29.payload.values));
+  await mi.callTool('Google Sheets', 'update_values', { spreadsheetId: 'REF', range: "'案件一覧'!B2", values: [['山本邸(改)']] });
+  r29 = await mi.callTool('Google Sheets', 'get_values', { spreadsheetId: 'REF', range: "'案件一覧'!A2:D2" });
+  ok(r29.payload.values[0][3] === '6' && r29.payload.values[0][2] === '500000', 'member recalcs own formulas, money cell frozen: ' + JSON.stringify(r29.payload.values));
+  await om.callTool('Google Sheets', 'append_values', { spreadsheetId: 'REF', range: "'お金'!A1", values: [['2026-12-02', '100']] });
+  const o29 = await om.callTool('Google Sheets', 'get_values', { spreadsheetId: 'REF', range: "'案件一覧'!C2" });
+  ok(o29.payload.values[0][0] === '500100', 'owner sees live money total: ' + JSON.stringify(o29.payload.values));
+  owner._t.BR.fxRef = 0;
+  await owner.syncNow(); await tick(100);
+  const memJ = loadSR(store, { id: 'j', name: 'Jさん', role: 'member' }); const mj = await memJ.wrap(null);
+  r29 = await mj.callTool('Google Sheets', 'get_values', { spreadsheetId: 'REF', range: "'案件一覧'!A2:D2" });
+  ok(r29.payload.values[0][2] === '500100' && r29.payload.values[0][3] === '6', 'owner page refreshes money-based value for members: ' + JSON.stringify(r29.payload.values));
+  ok(![...store.docs.entries()].some(([k, d]) => k.startsWith('appdata/') && /2026-12-02/.test(JSON.stringify(d))), 'money rows still only in owner store');
+  const st29 = await owner.status(); ok(!st29.failed.length, 'no failed ops with formula books: ' + JSON.stringify(st29.failed.map((f) => f.err)));
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
