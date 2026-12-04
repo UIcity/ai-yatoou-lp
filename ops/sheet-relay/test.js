@@ -16,16 +16,19 @@ function dbFor(store, role) {
   const deny = () => (role === 'view' ? Object.assign(new Error('not found'), { code: 'not-found' }) : Object.assign(new Error('permission_denied'), { code: 'permission_denied' }));
   const flaky = () => store.flaky > 0 && store.flaky-- > 0;
   const clone = (x) => JSON.parse(JSON.stringify(x));
+  /* 本物の置き場の data() は、書きかえられない物を返すことがある。にせ物も同じにして、書きかえる所を見つける */
+  const frz = (x) => { if (x && typeof x === 'object') { Object.values(x).forEach(frz); Object.freeze(x); } return x; };
+  const ro = (x) => (x === undefined ? x : frz(clone(x)));
   const docApi = (path) => ({
-    async get() { await tick(1); if (!can(path)) throw deny(); const d = store.docs.get(path); return { exists: !!d, id: path.split('/').pop(), data: () => clone(d) }; },
+    async get() { await tick(1); if (!can(path)) throw deny(); const d = store.docs.get(path); return { exists: !!d, id: path.split('/').pop(), data: () => ro(d) }; },
     async set(v, o) { await tick(1); if (!can(path, 1)) throw deny(); const cur = store.docs.get(path); store.docs.set(path, clone(v)); store.notify(); },
     async update(v) { await tick(1); if (!can(path, 1)) throw deny(); const cur = store.docs.get(path); if (!cur) throw Object.assign(new Error('not found'), { code: 'not-found' }); store.docs.set(path, { ...cur, ...clone(v) }); store.notify(); },
     async delete() { await tick(1); if (!can(path, 1)) throw deny(); store.docs.delete(path); store.notify(); },
-    onSnapshot(fn, err) { if (flaky()) { setTimeout(() => err(Object.assign(new Error('unavailable'), { code: 'unavailable' })), 1); return () => {}; } if (!can(path)) { setTimeout(() => err(deny()), 1); return () => {}; } let last = "\u0000"; const run = () => { const d = store.docs.get(path); const j = JSON.stringify(d); if (j === last) return; last = j; setTimeout(() => fn({ exists: !!d, data: () => clone(d) }), 1); }; store.subs.add(run); run(); return () => store.subs.delete(run); },
+    onSnapshot(fn, err) { if (flaky()) { setTimeout(() => err(Object.assign(new Error('unavailable'), { code: 'unavailable' })), 1); return () => {}; } if (!can(path)) { setTimeout(() => err(deny()), 1); return () => {}; } let last = "\u0000"; const run = () => { const d = store.docs.get(path); const j = JSON.stringify(d); if (j === last) return; last = j; setTimeout(() => fn({ exists: !!d, data: () => ro(d) }), 1); }; store.subs.add(run); run(); return () => store.subs.delete(run); },
   });
   const colApi = (path, filt) => ({
     where(f, op, v) { return colApi(path, [...(filt || []), [f, v]]); },
-    _docs() { const pre = path + '/'; return [...store.docs.entries()].filter(([p, d]) => p.startsWith(pre) && !p.slice(pre.length).includes('/') && (filt || []).every(([f, v]) => d[f] === v)).map(([p, d]) => ({ id: p.slice(pre.length), data: () => clone(d) })); },
+    _docs() { const pre = path + '/'; return [...store.docs.entries()].filter(([p, d]) => p.startsWith(pre) && !p.slice(pre.length).includes('/') && (filt || []).every(([f, v]) => d[f] === v)).map(([p, d]) => ({ id: p.slice(pre.length), data: () => ro(d) })); },
     async get() { await tick(1); if (!can(path)) throw deny(); return { docs: this._docs() }; },
     onSnapshot(fn, err) { if (!can(path)) { setTimeout(() => err(deny()), 1); return () => {}; } let last = "\u0000"; const run = () => { const ds = this._docs(); const j = JSON.stringify(ds.map((d) => [d.id, d.data()])); if (j === last) return; last = j; setTimeout(() => fn({ docs: ds }), 1); }; store.subs.add(run); run(); return () => store.subs.delete(run); },
   });
@@ -34,6 +37,7 @@ function dbFor(store, role) {
 /* --- にせのGoogle表 --- */
 const SHEETS = { BOOK1: { '顧客マスタ': [['顧客ID', '顧客名', '状態'], ['C1', '山田', '新規'], ['C2', '佐藤', '商談']] }, KIN: { '勤怠記録': [['日付', '社員番号', '出勤']] }, MONEY: { 'マスタ': [['入金ID', '金額'], ['N1', '100']] }, REF: { '案件一覧': [['案件ID', '名前'], ['A1', '山本邸']], 'お金': [['日付', '金額'], ['2026-12-01', '500000']] } };
 const FORMS = {};
+const TABLES = {}; /* 表 → タブ → テーブルの名前 */
 SHEETS.KIN['従業員マスタ'] = [['社員番号', '氏名', 'PIN', '部署'], ['0001', '山田', '9999', '経営'], ['0002', '田中', '1111', '現場']];
 const colN = (a) => { let n = 0; for (const ch of a) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
 function realMcp() {
@@ -49,7 +53,7 @@ function realMcp() {
         const cell = (v, r, c) => { const f = fm[r + ',' + c]; const o = {}; if (f) o.userEnteredValue = { formulaValue: f }; else if (v !== '' && v != null) o.userEnteredValue = /^-?\d+(\.\d+)?$/.test(v) ? { numberValue: Number(v) } : { stringValue: v }; if (v !== '' && v != null) o.formattedValue = v; return o; };
         return { payload: { sheets: [{ data: [{ rowData: g.map((row, r) => ({ values: row.map((v, c) => cell(v, r, c)) })) }] }] } };
       }
-      if (tool === 'get_spreadsheet') return { payload: { sheets: Object.keys(b).map((t, i) => ({ properties: { sheetId: i, title: t } })) } };
+      if (tool === 'get_spreadsheet') return { payload: { sheets: Object.keys(b).map((t, i) => ({ properties: { sheetId: i, title: t }, ...(((TABLES[input.spreadsheetId] || {})[t]) ? { tables: TABLES[input.spreadsheetId][t].map((name) => ({ name })) } : {}) })) } };
       if (tool === 'update_spreadsheet') { b[input.requests[0].addSheet.properties.title] = []; return { payload: { replies: [{ addSheet: { properties: { sheetId: 9, title: input.requests[0].addSheet.properties.title } } }] } }; }
       if (tool === 'batch_clear_values') { for (const r of input.ranges) { const R = pr(r); const g = b[R.tab]; for (let i = R.r1 - 1; i < Math.min(g.length, R.r2); i++) for (let j = R.c1 - 1; j < Math.min((g[i] || []).length, R.c2); j++) g[i][j] = ''; } return { payload: {} }; }
       const R = pr(input.range); const g = b[R.tab]; if (!g) throw Object.assign(new Error('Unable to parse range'), { code: 'tool_error' });
@@ -227,20 +231,20 @@ function loadSR(store, who) {
   ok([...store.docs.entries()].some(([k, d]) => k.startsWith('mgmt/') && JSON.stringify(d).includes('500000')), 'money tab in owner store');
   const t13 = await ma.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'REF' });
   ok(t13.payload.sheets.some((x) => x.properties.title === '案件一覧'), 'reform titles still visible');
-  // 14. 古い版の札(r なし・r:6・r:7)は取り上げる。今の版の札(r:9)は、beat が新しい間は待つ
+  // 14. 古い版の札(r なし・r:6〜9)は取り上げる。今の版の札(r:10)は、beat が新しい間は待つ
   const LP = 'appdata/g-sheets/x/lease';
   store.docs.set(LP, { id: 'oldpage', until: Date.now() + 7 * 864e5, who: '止める札' });
   await owner.syncNow(); await tick(50);
-  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 9 && store.docs.get(LP).until > Date.now() + 20 * 864e5, 'new page takes lease from old/stop lease, holds it long: ' + JSON.stringify(store.docs.get(LP)));
-  for (const r of [6, 7, 8]) {
+  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 10 && store.docs.get(LP).until > Date.now() + 20 * 864e5, 'new page takes lease from old/stop lease, holds it long: ' + JSON.stringify(store.docs.get(LP)));
+  for (const r of [6, 7, 8, 9]) {
     store.docs.set(LP, { id: 'v' + r + 'page', until: Date.now() + 3600e3, who: 'x', r });
     await owner.syncNow(); await tick(50);
-    ok(store.docs.get(LP).id !== 'v' + r + 'page' && store.docs.get(LP).r === 9, 'new page takes lease from previous release (r:' + r + ')');
+    ok(store.docs.get(LP).id !== 'v' + r + 'page' && store.docs.get(LP).r === 10, 'new page takes lease from previous release (r:' + r + ')');
   }
-  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 30 * 864e5, beat: Date.now(), who: 'x', r: 9 });
+  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 30 * 864e5, beat: Date.now(), who: 'x', r: 10 });
   await owner.syncNow(); await tick(50);
   ok(store.docs.get(LP).id === 'newpage2', 'new page waits for another live new page');
-  store.docs.set(LP, { id: 'newpage3', until: Date.now() + 30 * 864e5, beat: Date.now() - 6 * 60e3, who: 'x', r: 9 });
+  store.docs.set(LP, { id: 'newpage3', until: Date.now() + 30 * 864e5, beat: Date.now() - 6 * 60e3, who: 'x', r: 10 });
   await owner.syncNow(); await tick(50);
   ok(store.docs.get(LP).id !== 'newpage3', 'new page takes a lease whose page went quiet');
   store.docs.delete(LP);
@@ -354,6 +358,19 @@ function loadSR(store, who) {
   ok(Object.values(rep24).some((x) => x.sid === 'CALC' && x.ok && x.bad === 0 && x.cells > 0), 'move report ok: ' + JSON.stringify(rep24));
   // 30. 計算がGoogleの表示と合わない表は移さない
   ok(sc24.keep.includes('BAD') && !(sc24.fx || []).includes('BAD') && Object.values(rep24).some((x) => x.sid === 'BAD' && !x.ok && /ちがった/.test(x.err)), 'mismatching book refused and kept on google');
+  // 31. テーブル(v11):見た目だけのテーブルは移す。フォームの回答のテーブルと、式がテーブルを使う表は移さない
+  SHEETS.TBL = { '現場一覧': [['現場名', '金額'], ['A邸', '100'], ['B邸', '200']], '集計': [['合計'], ['300']] };
+  FORMS.TBL = { '集計': { '1,0': "=SUM('現場一覧'!B:B)" } }; TABLES.TBL = { '現場一覧': ['現場台帳', 'ReformMaster'] };
+  SHEETS.TFORM = { '回答': [['日時', '額'], ['x', '1']] }; FORMS.TFORM = {}; TABLES.TFORM = { '回答': ['Form_Responses'] };
+  SHEETS.TREF = { '一覧': [['額'], ['5'], ['7']], '集計': [['合計'], ['12']] }; FORMS.TREF = { '集計': { '1,0': '=SUM(工事台帳[額])' } }; TABLES.TREF = { '一覧': ['工事台帳'] };
+  { const c0 = store.docs.get('sysconf/relay'); store.docs.set('sysconf/relay', { ...c0, keep: [...c0.keep, 'TBL', 'TFORM', 'TREF'], move: ['TFORM', 'TREF', 'TBL'] }); store.notify(); }
+  await tick(30);
+  for (let i = 0; i < 8 && (store.docs.get('sysconf/relay').move || []).includes('TBL'); i++) { await owner.syncNow(); await tick(60); }
+  const sc31 = store.docs.get('sysconf/relay'), rep31 = store.docs.get('mgmt/sheets/x/fx') || {};
+  ok((sc31.fx || []).includes('TBL') && !sc31.keep.includes('TBL'), 'book with a look-only table moved: ' + JSON.stringify(rep31[Object.keys(rep31).find((k) => rep31[k].sid === 'TBL')]));
+  ok(sc31.keep.includes('TFORM') && Object.values(rep31).some((x) => x.sid === 'TFORM' && !x.ok && /フォーム/.test(x.err)), 'form-response table book kept on google');
+  ok(sc31.keep.includes('TREF') && Object.values(rep31).some((x) => x.sid === 'TREF' && !x.ok && /工事台帳/.test(x.err)), 'book whose formula uses a table kept on google');
+  ok(['CALC', 'BAD', 'TBL', 'TFORM', 'TREF'].every((sid) => Object.values(rep31).some((x) => x.sid === sid)), 'every move attempt is recorded (reports accumulate): ' + Object.values(rep31).map((x) => x.sid).join(','));
   // 25. 社員が数を変えると、その場で計算し直す
   const memF = loadSR(store, { id: 'f', name: 'Fさん', role: 'member' }); const mf = await memF.wrap(null);
   let r25 = await mf.callTool('Google Sheets', 'get_values', { spreadsheetId: 'CALC', range: "'集計'!A2" });

@@ -47,7 +47,7 @@
   const colA = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   const fail = (code, message) => { const e = new Error(message || code); e.code = code; return e; };
   /* 取次ぎ役の札の版。出すたびに1つ上げる。古い版の画面は、この札を見ると止まる */
-  const REV = 9;
+  const REV = 10;
   /* 正本の切り替え:sysconf/relay {mode:'db', synced} (書けるのは管理する人だけ) */
   const MODE = { v: null, doc: {} };
   let modeP = null;
@@ -286,7 +286,7 @@
     if (!items.length) return;
     const ref = M.db.doc(`${BASE.adm}/p/${key}`);
     const snap = await ref.get().catch(() => null);
-    const m = (snap && snap.exists && snap.data().m) || {};
+    const m = { ...((snap && snap.exists && snap.data().m) || {}) }; /* 読んだ物は書きかえない(置き場によっては書きかえられない) */
     for (const [id, c, v] of items) { if (!id) continue; m[id] = { ...(m[id] || {}), [c]: str(v) }; }
     await ref.set({ k: key, m, at: Date.now() });
     SIDE.set(key, { at: Date.now(), m });
@@ -715,7 +715,11 @@
     const p = await rcall('get_spreadsheet', { spreadsheetId: sid, fields: ['sheets.properties.sheetId', 'sheets.properties.title', 'sheets.tables'] });
     const sh = (p && p.sheets) || [];
     if (!sh.length) throw fail('tool_error', '表のタブが読めませんでした');
-    if (sh.some((x) => Array.isArray(x.tables) && x.tables.length)) throw fail('fx_table', 'テーブル(フォームの回答など)がある表は、まだ移せません');
+    /* テーブル:見た目と選択肢だけなら移せる。フォームの回答が入るテーブルと、式がテーブルの名前を使う表は、まだ移さない */
+    const tnames = sh.flatMap((x) => (Array.isArray(x.tables) ? x.tables : []).map((t) => String((t && t.name) || ''))).filter(Boolean);
+    if (tnames.some((n) => /(^|[^a-z])form[\s_-]*respons|フォームの回答/i.test(n))) throw fail('fx_table', 'フォームの回答が入るテーブルがある表は、まだ移せません');
+    const tRe = tnames.length ? new RegExp('(^|[^\\p{L}\\p{N}_.])(' + tnames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}\\p{N}_])', 'u') : null;
+    const tUsed = new Set();
     const titles = sh.map((x) => ({ id: x.properties.sheetId, title: x.properties.title }));
     const book = { tabs: {} }, gtBy = {};
     let reads = 1;
@@ -725,11 +729,13 @@
       const rd = [];
       for (const s of (g && g.sheets) || []) for (const d of s.data || []) for (const r of d.rowData || []) rd.push(r);
       const grid = rd.map((r) => ((r && r.values) || []).map((v) => (v && v.userEnteredValue) || null));
+      if (tRe) for (const row of grid) for (const v of row) { const f = v && v.formulaValue; const m = typeof f === 'string' && tRe.exec(f); if (m) tUsed.add(m[2]); }
       const gt = cleanRows(rd.map((r) => ((r && r.values) || []).map((v) => (v && v.formattedValue != null ? v.formattedValue : ''))));
       gt.forEach((r) => { while (r.length && r[r.length - 1] === '') r.pop(); });
       book.tabs[t.title] = { rows: gt.map((r) => r.slice()), f: FX.extract(grid, gt) };
       gtBy[t.title] = gt;
     }
+    if (tUsed.size) throw fail('fx_table', `式がテーブル(${[...tUsed].slice(0, 3).join('、')})を使っているので、まだ移せません`);
     const now = new Date();
     FX.learnFormats(book, gtBy, { now, year: Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(now)) });
     /* 確かめる:この画面の計算が、Googleの表示と同じか(NOW・RANDの式はのぞく) */
@@ -783,7 +789,7 @@
       if (e && ['server_unavailable', 'upstream_error', 'rate_limited', 'timeout', 'needs_reauth', 'server_not_connected'].includes(e.code)) BR.fxTried.delete(sid);
     }
     try {
-      const ref = BR.M.db.doc(`${BASE.adm}/x/fx`), s = await ref.get(), all = (s && s.exists && s.data()) || {};
+      const ref = BR.M.db.doc(`${BASE.adm}/x/fx`), s = await ref.get(), all = { ...((s && s.exists && s.data()) || {}) }; /* 写してから足す */
       all[sidKey(sid)] = rep;
       await ref.set(all);
     } catch { /* 記録できなくても止めない */ }
