@@ -16,11 +16,15 @@
   const TIERS = ['sh', 'adm'];
   /* お金のタブ:表はみんなが使うが、このタブだけは持ち主の置き場(mgmt)に写す(2026-12-04) */
   const ADM_TABS = new Set([[books.reform, ['お金', '出金記録', '顧客への支払']]].flatMap(([s, ts]) => (typeof s === 'string' && s ? ts.map((t) => s + '\n' + t) : [])));
-  const tierOf = (sid, tab) => (admSids.has(sid) || (tab != null && ADM_TABS.has(sid + '\n' + tab)) ? 'adm' : 'sh');
+  /* 社労士向けの帳票(住所・生年月日などが入る)は、持ち主の置き場にだけ写す。社員の画面では、読まない・書かない(2026-12-04) */
+  const isReportTab = (sid, tab) => typeof books.kintai === 'string' && !!books.kintai && sid === books.kintai && typeof tab === 'string' && /^【社労士】/.test(tab);
+  const tierOf = (sid, tab) => (admSids.has(sid) || (tab != null && (ADM_TABS.has(sid + '\n' + tab) || isReportTab(sid, tab))) ? 'adm' : 'sh');
   /* 写しに入れない列(暗証番号など)。見出しで決める。写しでは空にし、写しから書き戻すときは、空で本物を消さない */
   const HIDE_COL = /^PIN$|暗証|パスワード/i;
   const HIDE = new Map(); /* 表のタブ → 隠す列(0から) */
-  const hideCols = (head) => (Array.isArray(head) ? head : []).map((h, i) => (HIDE_COL.test(norm(h)) ? i : -1)).filter((i) => i >= 0);
+  /* タブだけで隠す列:勤怠の従業員マスタの、住所・生年月日など(社員どうしで見せない個人の情報) */
+  const HIDE_TAB = new Map([[books.kintai, '従業員マスタ', /^(生年月日|性別|住所|退職事由|マイナンバー|個人番号|基礎年金番号|口座.*)$/]].filter(([s]) => typeof s === 'string' && s).map(([s, t, re]) => [s + '\n' + t, re]));
+  const hideCols = (head, sid, tab) => { const re2 = HIDE_TAB.get(sid + '\n' + tab); return (Array.isArray(head) ? head : []).map((h, i) => (HIDE_COL.test(norm(h)) || (re2 && re2.test(norm(h))) ? i : -1)).filter((i) => i >= 0); };
   const CHUNK = 60000;
   const CYCLE_MS = 2 * 60e3, TITLES_MS = 30 * 60e3, HOT_MS = 3 * 60e3, COLD_MS = 60 * 60e3, MAX_READS = 24, MAX_JSON = 4e6;
 
@@ -252,12 +256,18 @@
     }
     if (tool === 'batch_clear_values') {
       for (const range of (input && input.ranges) || []) {
+        if (isReportTab(sid, parseRange(range).tab)) continue;
         const R = parseRange(range), st = await tabState(M, sid, R.tab);
         await putOp(M, st, { sid, tab: R.tab, tool, range });
       }
       return { clearedRanges: (input && input.ranges) || [] };
     }
     const R = parseRange(input && input.range);
+    /* 社労士向けの帳票は、持ち主の画面だけが作る。社員の画面では空として読み、書いたことにして何もしない */
+    if (isReportTab(sid, R.tab)) {
+      if (tool === 'get_values') return { range: input.range, majorDimension: 'ROWS' };
+      if (tool === 'update_values' || tool === 'append_values') { const values = (input && input.values) || []; return { spreadsheetId: sid, updatedRange: input.range, updatedRows: values.length, updatedCells: values.reduce((a, r) => a + ((r && r.length) || 0), 0) }; }
+    }
     if (tool === 'get_values') {
       const st = await tabState(M, sid, R.tab);
       const values = readGrid(st.rows, R);
@@ -304,9 +314,9 @@
   async function lease() {
     const ref = BR.M.db.doc(`${BASE.sh}/x/lease`);
     const s = await ref.get().catch(() => null), v = s && s.exists ? s.data() : null;
-    /* r:6 の印がない札は、直す前の古い画面(PINやお金のタブを写してしまう)か、それを止めるための札。新しい画面はそれを待たずに取る(2026-12-04) */
-    if (v && v.id !== BR.tabId && v.until > Date.now() && v.r >= 6) return false;
-    await ref.set({ id: BR.tabId, until: Date.now() + 5 * 60e3, who: BR.M.name || '', r: 6 });
+    /* r:7 の印がない札は、直す前の古い画面(PINやお金のタブを写してしまう)か、それを止めるための札。新しい画面はそれを待たずに取る(2026-12-04。出すたびに r を1つ上げる) */
+    if (v && v.id !== BR.tabId && v.until > Date.now() && v.r >= 7) return false;
+    await ref.set({ id: BR.tabId, until: Date.now() + 5 * 60e3, who: BR.M.name || '', r: 7 });
     if (v && v.id === BR.tabId) return true;
     await new Promise((r) => setTimeout(r, 900));
     const s2 = await ref.get().catch(() => null);
@@ -316,7 +326,7 @@
     /* 隠した列(暗証番号など)は、写しでは空。空のまま書き戻して本物を消さないように、その列は書かない */
     if ((o.tool === 'update_values' || o.tool === 'append_values') && Array.isArray(o.values)) {
       const hk = tabKey(o.sid, o.tab);
-      if (!HIDE.has(hk)) { const p = await rcall('get_values', { spreadsheetId: o.sid, range: `${q(o.tab)}!1:1` }); HIDE.set(hk, hideCols(((p && p.values) || [])[0])); }
+      if (!HIDE.has(hk)) { const p = await rcall('get_values', { spreadsheetId: o.sid, range: `${q(o.tab)}!1:1` }); HIDE.set(hk, hideCols(((p && p.values) || [])[0], o.sid, o.tab)); }
       const hc = HIDE.get(hk);
       if (hc.length) {
         const c0 = parseRange(o.range).c1 - 1;
@@ -350,7 +360,7 @@
       if (e && e.code === 'tool_error') { await ref.set({ k: key, sid, tab, err: String(e.message || 'この表のタブを読めませんでした').slice(0, 200), at: Date.now(), done: doneIds }); BR.metas.set(key, { at: Date.now() }); return; }
       throw e;
     }
-    const hc = hideCols(rows[0]); HIDE.set(key, hc);
+    const hc = hideCols(rows[0], sid, tab); HIDE.set(key, hc);
     if (hc.length) rows = rows.map((r, i) => (i === 0 || !Array.isArray(r) ? r : r.map((v, c) => (hc.includes(c) ? '' : v))));
     const json = JSON.stringify(rows), h = hash(json);
     if (json.length > MAX_JSON) { await ref.set({ k: key, sid, tab, err: 'この表は大きすぎるので、写せません(Googleスプレッドシートで直接見てください)', at: Date.now(), done: doneIds }); BR.metas.set(key, { at: Date.now() }); return; }

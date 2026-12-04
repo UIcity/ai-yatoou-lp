@@ -220,15 +220,43 @@ function loadSR(store, who) {
   ok([...store.docs.entries()].some(([k, d]) => k.startsWith('mgmt/') && JSON.stringify(d).includes('500000')), 'money tab in owner store');
   const t13 = await ma.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'REF' });
   ok(t13.payload.sheets.some((x) => x.properties.title === '案件一覧'), 'reform titles still visible');
-  // 14. 古い画面の札(r なし)は取り上げる。新しい画面の札(r:6)は待つ
+  // 14. 古い画面の札(r なし)・前の版の札(r:6)は取り上げる。今の版の札(r:7)は待つ
   const LP = 'appdata/g-sheets/x/lease';
   store.docs.set(LP, { id: 'oldpage', until: Date.now() + 7 * 864e5, who: '止める札' });
   await owner.syncNow(); await tick(50);
-  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 6, 'new page takes lease from old/stop lease: ' + JSON.stringify(store.docs.get(LP)));
-  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 3600e3, who: 'x', r: 6 });
+  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 7, 'new page takes lease from old/stop lease: ' + JSON.stringify(store.docs.get(LP)));
+  store.docs.set(LP, { id: 'v7page', until: Date.now() + 3600e3, who: 'x', r: 6 });
+  await owner.syncNow(); await tick(50);
+  ok(store.docs.get(LP).id !== 'v7page' && store.docs.get(LP).r === 7, 'new page takes lease from previous release (r:6)');
+  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 3600e3, who: 'x', r: 7 });
   await owner.syncNow(); await tick(50);
   ok(store.docs.get(LP).id === 'newpage2', 'new page waits for another new page');
   store.docs.delete(LP);
+  // 15. 社労士の帳票:社員の画面では空として読み、書いても何もしない。写しは持ち主の置き場だけ
+  SHEETS.KIN['【社労士】労働者名簿'] = [['社員番号', '氏名', '住所'], ['0001', '山田', '東京都テスト区1-2-3']];
+  for (let i = 0; i < 3; i++) { await owner.syncNow(); await tick(50); }
+  const r15 = await mb.callTool('Google Sheets', 'get_values', { spreadsheetId: 'KIN', range: "'【社労士】労働者名簿'" });
+  ok(r15.payload && !r15.payload.values, 'member reads report tab as empty');
+  const w15 = await mb.callTool('Google Sheets', 'update_values', { spreadsheetId: 'KIN', range: "'【社労士】労働者名簿'!A1", values: [['x', 'y', 'z']] });
+  await mb.callTool('Google Sheets', 'batch_clear_values', { spreadsheetId: 'KIN', ranges: ["'【社労士】労働者名簿'!A5:Z"] });
+  ok(w15.payload && w15.payload.updatedRows === 1, 'member report write is accepted quietly');
+  await owner.syncNow(); await tick(50);
+  ok(SHEETS.KIN['【社労士】労働者名簿'][0][0] === '社員番号', 'member report write not applied to real sheet');
+  ok(![...store.docs.entries()].some(([k, d]) => k.startsWith('appdata/') && JSON.stringify(d).includes('テスト区')), 'report tab not in shared store');
+  const t15 = await mb.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'KIN' });
+  ok(t15.payload.sheets.some((x) => x.properties.title === '【社労士】労働者名簿'), 'report tab title still listed');
+  // 16. 従業員マスタの住所・生年月日は、社員の写しに入らない。書き戻しで本物も消えない
+  SHEETS.KIN['従業員マスタ'][0].push('住所', '生年月日');
+  SHEETS.KIN['従業員マスタ'].slice(1).forEach((r, i) => { while (r.length < 4) r.push(''); r.push('大阪府テスト市' + i, '1990-01-0' + (i + 1)); });
+  { const k16 = 'appdata/g-sheets/t/' + owner._t.tabKey('KIN', '従業員マスタ'); store.docs.get(k16).at = 0; }
+  for (let i = 0; i < 2; i++) { await owner.syncNow(); await tick(50); }
+  const r16 = await mb.callTool('Google Sheets', 'get_values', { spreadsheetId: 'KIN', range: "'従業員マスタ'" });
+  ok(r16.payload.values[0][4] === '住所' && !r16.payload.values[1][4] && !r16.payload.values[1][5] && r16.payload.values[1][3] === '経営', 'address/birthday blanked in mirror: ' + JSON.stringify(r16.payload.values[1]));
+  ok(![...store.docs.entries()].some(([k, d]) => k.startsWith('appdata/') && /テスト市|1990-01/.test(JSON.stringify(d))), 'address/birthday nowhere in shared store');
+  await mb.callTool('Google Sheets', 'update_values', { spreadsheetId: 'KIN', range: "'従業員マスタ'!A2:F2", values: [['0001', '山田', '', '本社', '', '']] });
+  await owner.syncNow(); await tick(50);
+  ok(SHEETS.KIN['従業員マスタ'][1][3] === '本社' && SHEETS.KIN['従業員マスタ'][1][4] === '大阪府テスト市0' && SHEETS.KIN['従業員マスタ'][1][5] === '1990-01-01', 'real address/birthday kept: ' + JSON.stringify(SHEETS.KIN['従業員マスタ'][1]));
+  const st16 = await owner.status(); ok(!st16.failed.length, 'no failed ops after private tests: ' + JSON.stringify(st16.failed.map((f) => f.err)));
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
