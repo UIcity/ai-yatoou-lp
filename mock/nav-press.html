@@ -4,6 +4,36 @@
     const SEL = '#homeView .g-nav .g-add';
     const phone = () => matchMedia('(max-width: 899.98px)').matches;
     let btn = null, at = 0, lab = null;
+    /* カチッという音(2026-12-04 オーナーの依頼)。音のファイルは使わず、その場で作る。iPhoneはマナーモードだと鳴らない */
+    let ac = null, buf = null, wait = false;
+    const audio = () => {
+      try {
+        if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ac = new C(); }
+        if (ac.state !== 'running') ac.resume().catch(() => {});
+        return ac;
+      } catch (e) { return null; }
+    };
+    const snd = () => {
+      const a = audio(); if (!a || a.state !== 'running') return;
+      try {
+        if (!buf) {
+          const r = a.sampleRate, n = Math.floor(r * 0.03); buf = a.createBuffer(1, n, r); const d = buf.getChannelData(0);
+          for (let i = 0; i < n; i++) { const t = i / r; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 1100) * 0.8 + Math.sin(2 * Math.PI * 2100 * t) * Math.exp(-t * 650) * 0.55 + Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 260) * 0.35; }
+        }
+        const s = a.createBufferSource(); s.buffer = buf;
+        const g = a.createGain(); g.gain.value = 0.55;
+        s.connect(g); g.connect(a.destination); s.start();
+      } catch (e) { /* 音が出せない電話では、見た目だけ */ }
+    };
+    /* iPhoneは、画面を一度さわったあとでないと音が出ない。最初にどこかをさわった時に、音の準備をしておく */
+    const warm = () => {
+      if (!phone()) return;
+      const a = audio(); if (!a) return;
+      try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(); } catch (e) { /* なし */ }
+      if (a.state === 'running') { document.removeEventListener('touchend', warm, true); document.removeEventListener('click', warm, true); }
+    };
+    document.addEventListener('touchend', warm, true);
+    document.addEventListener('click', warm, true);
     const tick = () => {
       try {
         if (!lab) {
@@ -23,6 +53,7 @@
     const up = (e, ok) => {
       if (!btn) return;
       const b = btn; btn = null;
+      if (wait) { wait = false; const a = audio(); if (ok && a) a.resume().then(snd).catch(() => {}); }
       setTimeout(() => b.classList.remove('is-press'), Math.max(0, 90 - (Date.now() - at)));
       if (ok && typeof navigator.vibrate !== 'function') {
         const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -34,6 +65,7 @@
       const b = e.target.closest && e.target.closest(SEL);
       if (!b) return;
       btn = b; at = Date.now(); b.classList.add('is-press');
+      if (ac && ac.state === 'running') snd(); else { wait = true; audio(); }
       if (typeof navigator.vibrate === 'function') try { navigator.vibrate(12); } catch (err) { /* なし */ }
     }, true);
     document.addEventListener('pointerup', (e) => up(e, true), true);
