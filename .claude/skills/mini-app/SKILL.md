@@ -19,7 +19,12 @@ LINE（LIFF）や GitHub Pages など、別の公開先は聞かない（決定�
    - `sample`: AI 相談。使えない環境でもアプリ全体は動くようにする。
 5. **「UIcity 仕事ホーム」に登録する**（これが「仕事ホームのミニアプリ」の意味。ピン留めだけでは足りない）。
    - 仕事ホームのアーティファクト: slug `49963e8a-5fed-4361-85c7-0bbf2917d03c`／https://claude.ai/artifact/A635ET1yEPAy9D4EDdtMNs
-   - 既存アプリの登録の形に合わせて、`edit_version`（`get_artifact` で最新の version を取得）で1件だけ足す。ほかの部分は触らない。
+   - `get_artifact` で最新の version を取得し、`edit_version` で次の2か所に1件ずつ足す。ほかの部分は触らない。
+     - **アプリ一覧（タイルになる所）**: index.html の `window.__SITE = {...,"apps":[...]}` の配列の最後（`}]};</script>` の直前）に足す。
+       形: `{"id":"<id>","name":"<名前>","note":"<一言>","mark":"<2字>","does":"<短い説明…>","lines":[],"dept":"exec|sales|mkt|cs|acct|hr|ga|legal|all","act":"external","url":"https://claude.ai/artifact/<短いID>","site":"uicity","cat":"経営など","spec":["できること…"],"limits":"<注意>"}`
+     - **アプリの管理の棚**: `<script type="application/json" id="snapshot">[` の直後に `{"id","category","name","note","order","status":"release","url"},` を足す。
+   - 棚は実際には DB のコレクション `apps` が優先される。`db_write` で `apps/<id>` を set する（上の棚と同じ項目と `updatedAt` を入れる）。
+   - `dept:"exec"` のアプリは、経営の担当の人のホーム棚に出る。全員が使うアプリは `dept:"all"` にする。
    - あわせて `mcp__claude-artifacts__pin_artifact` でサイドバーにもピン留めする。
 6. Playwright で再テストする（下記）。
 7. 開発ブランチにコミットしてプッシュする（PRはユーザーに頼まれたときだけ作る）。
@@ -82,4 +87,4 @@ LINE（LIFF）や GitHub Pages など、別の公開先は聞かない（決定�
 
 | アプリ | ファイル | アーティファクト |
 |---|---|---|
-| A型経営ナビ | `a-gata-navi/index.html` | slug `9739a827-c35f-4da3-bddd-77d4cdfb4f3a`／https://claude.ai/artifact/Kg67qEE7gUqntCy1diunMo（ピン留め済み） |
+| A型経営ナビ | `a-gata-navi/index.html` | slug `9739a827-c35f-4da3-bddd-77d4cdfb4f3a`／https://claude.ai/artifact/Kg67qEE7gUqntCy1diunMo（仕事ホームに登録済み：id `a-gata-navi`、経営。ピン留め済み） |
