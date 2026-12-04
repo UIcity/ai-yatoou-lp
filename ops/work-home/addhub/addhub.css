@@ -1,0 +1,103 @@
+/* ==== ＋の入口(#addHub):どの仕事も、ここから足す(2026-12-04 オーナーの依頼)。＋の所から、ぽんと開く ==== */
+.add-hub { border: 0; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: min(86vh, 760px); overflow: hidden auto; overscroll-behavior: contain; border-radius: 22px; background: var(--surface, #fff); color: var(--ink, #111827); box-shadow: 0 24px 60px rgba(15, 18, 40, .28), 0 4px 14px rgba(15, 18, 40, .12); }
+.add-hub::backdrop { background: rgba(15, 18, 28, .42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.add-hub[open] { animation: ah-pop .46s cubic-bezier(.2, 1.35, .35, 1) both; }
+.add-hub[open]::backdrop { animation: ah-fade .3s ease both; }
+.add-hub.is-out { animation: ah-out .17s cubic-bezier(.5, 0, .9, .4) both; }
+.add-hub.is-out::backdrop { animation: ah-fade .17s ease reverse both; }
+@keyframes ah-pop { 0% { opacity: 0; transform: scale(.14); border-radius: 50%; } 45% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes ah-out { to { opacity: 0; transform: scale(.3); } }
+@keyframes ah-fade { from { opacity: 0; } }
+@media (max-width: 899.98px) {
+  .add-hub { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88vh; border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+.add-hub .ah-in { display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 22px; }
+.add-hub .ah-h { display: flex; align-items: center; gap: 10px; }
+.add-hub .ah-h h2 { margin: 0; flex: 1; font: 800 19px/1.3 var(--f-display, var(--f-body)); letter-spacing: .01em; }
+.add-hub .ah-plus { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(160deg, #C8417A, #A82C5E); box-shadow: 0 4px 10px rgba(184, 51, 106, .35); animation: ah-spin .7s cubic-bezier(.2, 1.4, .4, 1) .05s both; }
+.add-hub .ah-plus::before, .add-hub .ah-plus::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 2.6px; margin: -1.3px 0 0 -7px; border-radius: 2px; background: #fff; }
+.add-hub .ah-plus::after { transform: rotate(90deg); }
+@keyframes ah-spin { from { transform: rotate(-180deg) scale(.4); } to { transform: none; } }
+.add-hub .ah-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill, #F1F3F7); color: var(--ink-2, #4B5563); font: 400 22px/1 var(--f-body); cursor: pointer; }
+.add-hub .ah-x:hover { background: #E5E8EF; }
+/* AIにまかせる */
+.add-hub .ah-ai { display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 18px; background: linear-gradient(135deg, #EEF3FF, #F6EEFF); box-shadow: inset 0 0 0 1.5px rgba(33, 86, 217, .22); animation: ah-tile .5s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i, 0) * 32ms + 70ms); }
+.add-hub .ah-ai:focus-within { box-shadow: inset 0 0 0 2px #2156D9, 0 0 0 4px rgba(33, 86, 217, .14); }
+.add-hub .ah-sp { flex: none; align-self: center; width: 22px; height: 22px; color: #6A42DA; }
+.add-hub .ah-sp svg, .add-hub .ah-i svg, .add-hub .ah-ci svg, .add-hub .ah-ii svg, .add-hub .ah-ic svg { display: block; width: 100%; height: 100%; }
+.add-hub .ah-q { flex: 1; min-width: 0; min-height: 40px; max-height: 120px; resize: none; border: 0; background: none; padding: 9px 2px; color: var(--ink, #111827); font: 400 16px/1.4 var(--f-body); outline: none; }
+.add-hub .ah-q::placeholder { color: #8A93A6; }
+.add-hub .ah-mic, .add-hub .ah-go { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; cursor: pointer; transition: transform .18s cubic-bezier(.3, 1.8, .5, 1), background-color .15s ease; }
+.add-hub .ah-mic { background: #fff; color: #2156D9; box-shadow: 0 1px 3px rgba(33, 86, 217, .2); }
+.add-hub .ah-mic[aria-pressed="true"] { background: #E5484D; color: #fff; animation: ah-rec 1.2s ease-in-out infinite; }
+@keyframes ah-rec { 50% { box-shadow: 0 0 0 7px rgba(229, 72, 77, .18); } }
+.add-hub .ah-go { background: #2156D9; color: #fff; }
+.add-hub .ah-mic:active, .add-hub .ah-go:active { transform: scale(.86); }
+.add-hub .ah-i { width: 20px; height: 20px; }
+/* 明細・レシートを撮る */
+.add-hub .ah-cam { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 18px; background: linear-gradient(135deg, #0F172A, #1E3A8A); color: #fff; text-align: left; cursor: pointer; box-shadow: 0 8px 20px rgba(30, 58, 138, .28); animation: ah-tile .5s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i, 0) * 32ms + 70ms); transition: transform .2s cubic-bezier(.3, 1.8, .5, 1); }
+.add-hub .ah-cam:active { transform: scale(.97); }
+.add-hub .ah-ci { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; border-radius: 14px; background: rgba(255, 255, 255, .14); }
+.add-hub .ah-cam span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.add-hub .ah-cam b { font: 800 16px/1.3 var(--f-body); }
+.add-hub .ah-cam small { font: 400 12.5px/1.4 var(--f-body); color: rgba(255, 255, 255, .78); }
+/* 札 */
+.add-hub .ah-sh { margin: 4px 2px 8px; font: 700 12.5px/1 var(--f-body); color: var(--ink-2, #4B5563); letter-spacing: .04em; }
+.add-hub .ah-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+@media (min-width: 900px) { .add-hub .ah-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.add-hub .ah-t { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-height: 84px; padding: 10px 4px 8px; border: 0; border-radius: 16px; background: var(--fill, #F4F6FA); color: var(--ink, #111827); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: ah-tile .52s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i, 0) * 32ms + 90ms); transition: transform .26s cubic-bezier(.3, 2, .5, 1), background-color .15s ease; }
+.add-hub .ah-t:hover { background: color-mix(in srgb, var(--hc) 10%, #fff); }
+.add-hub .ah-t:active { transform: scale(.88); transition-duration: .08s; }
+.add-hub .ah-t.is-go { transform: scale(1.08); background: color-mix(in srgb, var(--hc) 16%, #fff); }
+.add-hub .ah-t:focus-visible { outline: 3px solid var(--hc); outline-offset: 2px; }
+.add-hub .ah-ic { display: grid; place-items: center; width: 42px; height: 42px; padding: 10px; box-sizing: border-box; border-radius: 14px; background: var(--hc, #2156D9); color: #fff; box-shadow: 0 4px 10px color-mix(in srgb, var(--hc) 35%, transparent); animation: ah-wig .7s ease both; animation-delay: calc(var(--i, 0) * 32ms + 330ms); }
+.add-hub .ah-t b { font: 700 13px/1.2 var(--f-body); white-space: nowrap; }
+.add-hub .ah-ask { position: absolute; top: 5px; right: 5px; padding: 1px 5px; border-radius: 6px; background: #fff; color: var(--ink-2, #4B5563); font: 700 10px/1.5 var(--f-body); box-shadow: 0 0 0 1px var(--line, #E5E7EB); }
+@keyframes ah-tile { 0% { opacity: 0; transform: translateY(16px) scale(.6); } 100% { opacity: 1; transform: none; } }
+@keyframes ah-wig { 0% { transform: rotate(0); } 25% { transform: rotate(-14deg) scale(1.08); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-5deg); } 100% { transform: none; } }
+.add-hub .ah-note { margin: 2px 2px 0; font: 400 12.5px/1.5 var(--f-body); color: var(--ink-2, #4B5563); }
+/* 届いた登録(管理する人) */
+.add-hub .ah-inbox { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px; background: #FFF6E5; box-shadow: inset 0 0 0 1.5px #F5C26B; animation: ah-tile .5s cubic-bezier(.2, 1.4, .4, 1) both .06s; }
+.add-hub .ah-ih { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.add-hub .ah-ih b { font: 800 15px/1.3 var(--f-body); color: #8A4B00; }
+.add-hub .ah-ih small { font: 400 12px/1.3 var(--f-body); color: #8A6A3A; }
+.add-hub .ah-ii { flex: none; width: 22px; height: 22px; color: #B45309; }
+.add-hub .ah-ir { display: flex; align-items: stretch; gap: 6px; }
+.add-hub .ah-io { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 12px; background: #fff; color: var(--ink, #111827); text-align: left; cursor: pointer; }
+.add-hub .ah-io span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.add-hub .ah-io b, .add-hub .ah-io small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-hub .ah-io b { font: 700 14px/1.3 var(--f-body); }
+.add-hub .ah-io small { font: 400 12px/1.3 var(--f-body); color: var(--ink-2, #4B5563); }
+.add-hub .ah-idone { flex: none; width: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .6); color: #8A6A3A; font: 700 13px/1 var(--f-body); cursor: pointer; }
+/* 読んでいるとき・読んだ結果 */
+.add-hub .ah-scan { position: relative; display: grid; place-items: center; gap: 10px; min-height: 150px; padding: 16px; border-radius: 18px; background: #0F172A; color: #fff; overflow: hidden; }
+.add-hub .ah-scan img { width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; opacity: .85; }
+.add-hub .ah-scan p { margin: 0; font: 700 14px/1.4 var(--f-body); }
+.add-hub .ah-line { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, #7DD3FC, #A78BFA, transparent); box-shadow: 0 0 18px 4px rgba(125, 211, 252, .55); animation: ah-scan 1.5s ease-in-out infinite alternate; }
+@keyframes ah-scan { from { transform: translateY(8px); } to { transform: translateY(calc(var(--h, 300px) - 8px)); } }
+.add-hub .ah-scan { --h: 150px; }
+.add-hub .ah-scan.has-img { --h: 330px; }
+.add-hub .ah-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--hc) 7%, #fff); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hc) 30%, transparent); animation: ah-tile .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.add-hub .ah-ch { display: flex; align-items: center; gap: 12px; }
+.add-hub .ah-ch small { display: block; font: 700 11.5px/1.3 var(--f-body); color: var(--ink-2, #4B5563); }
+.add-hub .ah-ch b { font: 800 17px/1.3 var(--f-body); color: var(--hc); }
+.add-hub .ah-th { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; }
+.add-hub .ah-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font: 400 14px/1.45 var(--f-body); }
+.add-hub .ah-dl dt { color: var(--ink-2, #4B5563); white-space: nowrap; }
+.add-hub .ah-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.add-hub .ah-ok { height: 50px; border: 0; border-radius: 14px; background: var(--hc); color: #fff; font: 800 16px/1 var(--f-body); cursor: pointer; box-shadow: 0 6px 16px color-mix(in srgb, var(--hc) 35%, transparent); transition: transform .2s cubic-bezier(.3, 1.8, .5, 1); }
+.add-hub .ah-ok:active { transform: scale(.96); }
+.add-hub .ah-sub { margin: 0; font: 700 12px/1 var(--f-body); color: var(--ink-2, #4B5563); }
+.add-hub .ah-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.add-hub .ah-chips button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: #fff; color: var(--ink, #111827); font: 700 13px/1 var(--f-body); box-shadow: 0 0 0 1px var(--line, #E5E7EB); cursor: pointer; }
+.add-hub .ah-back { align-self: flex-start; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent, #2156D9); font: 700 14px/1 var(--f-body); cursor: pointer; }
+.add-hub.is-busy .ah-ai, .add-hub.is-busy .ah-cam { opacity: .5; pointer-events: none; }
+/* ＋に、届いた登録の数 */
+#homeView .g-add[data-hubn]::after { content: attr(data-hubn); position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #E5484D; color: #fff; font: 800 11px/19px var(--f-num, var(--f-body)); text-align: center; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+/* 工事・発注・現場・求職者の「足す」 */
+.ga-form .ga-more summary { cursor: pointer; padding: 10px 0; font: 700 14px/1.3 var(--f-body); color: var(--accent, #2156D9); }
+.ga-form .ga-more[open] { display: flex; flex-direction: column; gap: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .add-hub[open], .add-hub.is-out, .add-hub .ah-t, .add-hub .ah-ic, .add-hub .ah-ai, .add-hub .ah-cam, .add-hub .ah-inbox, .add-hub .ah-card, .add-hub .ah-plus { animation: none; }
+  .add-hub .ah-line { animation-duration: 3s; }
+}
