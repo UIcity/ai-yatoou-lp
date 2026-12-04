@@ -220,17 +220,22 @@ function loadSR(store, who) {
   ok([...store.docs.entries()].some(([k, d]) => k.startsWith('mgmt/') && JSON.stringify(d).includes('500000')), 'money tab in owner store');
   const t13 = await ma.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'REF' });
   ok(t13.payload.sheets.some((x) => x.properties.title === '案件一覧'), 'reform titles still visible');
-  // 14. 古い画面の札(r なし)・前の版の札(r:6)は取り上げる。今の版の札(r:7)は待つ
+  // 14. 古い版の札(r なし・r:6・r:7)は取り上げる。今の版の札(r:8)は、beat が新しい間は待つ
   const LP = 'appdata/g-sheets/x/lease';
   store.docs.set(LP, { id: 'oldpage', until: Date.now() + 7 * 864e5, who: '止める札' });
   await owner.syncNow(); await tick(50);
-  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 7, 'new page takes lease from old/stop lease: ' + JSON.stringify(store.docs.get(LP)));
-  store.docs.set(LP, { id: 'v7page', until: Date.now() + 3600e3, who: 'x', r: 6 });
+  ok(store.docs.get(LP).id !== 'oldpage' && store.docs.get(LP).r === 8 && store.docs.get(LP).until > Date.now() + 20 * 864e5, 'new page takes lease from old/stop lease, holds it long: ' + JSON.stringify(store.docs.get(LP)));
+  for (const r of [6, 7]) {
+    store.docs.set(LP, { id: 'v' + r + 'page', until: Date.now() + 3600e3, who: 'x', r });
+    await owner.syncNow(); await tick(50);
+    ok(store.docs.get(LP).id !== 'v' + r + 'page' && store.docs.get(LP).r === 8, 'new page takes lease from previous release (r:' + r + ')');
+  }
+  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 30 * 864e5, beat: Date.now(), who: 'x', r: 8 });
   await owner.syncNow(); await tick(50);
-  ok(store.docs.get(LP).id !== 'v7page' && store.docs.get(LP).r === 7, 'new page takes lease from previous release (r:6)');
-  store.docs.set(LP, { id: 'newpage2', until: Date.now() + 3600e3, who: 'x', r: 7 });
+  ok(store.docs.get(LP).id === 'newpage2', 'new page waits for another live new page');
+  store.docs.set(LP, { id: 'newpage3', until: Date.now() + 30 * 864e5, beat: Date.now() - 6 * 60e3, who: 'x', r: 8 });
   await owner.syncNow(); await tick(50);
-  ok(store.docs.get(LP).id === 'newpage2', 'new page waits for another new page');
+  ok(store.docs.get(LP).id !== 'newpage3', 'new page takes a lease whose page went quiet');
   store.docs.delete(LP);
   // 15. 社労士の帳票:社員の画面では空として読み、書いても何もしない。写しは持ち主の置き場だけ
   SHEETS.KIN['【社労士】労働者名簿'] = [['社員番号', '氏名', '住所'], ['0001', '山田', '東京都テスト区1-2-3']];
@@ -257,6 +262,75 @@ function loadSR(store, who) {
   await owner.syncNow(); await tick(50);
   ok(SHEETS.KIN['従業員マスタ'][1][3] === '本社' && SHEETS.KIN['従業員マスタ'][1][4] === '大阪府テスト市0' && SHEETS.KIN['従業員マスタ'][1][5] === '1990-01-01', 'real address/birthday kept: ' + JSON.stringify(SHEETS.KIN['従業員マスタ'][1]));
   const st16 = await owner.status(); ok(!st16.failed.length, 'no failed ops after private tests: ' + JSON.stringify(st16.failed.map((f) => f.err)));
+  // ===== 置き場が正本(v9) =====
+  // 17. 切り替え:持ち主の画面が最後の突き合わせをするまで、たたまない
+  SHEETS.BOOK1['顧客マスタ'][3][1] = '鈴木(表で直した)';
+  store.docs.set('sysconf/relay', { mode: 'db', at: Date.now() + 5, keep: ['REF'] }); store.notify();
+  await tick(30);
+  const admS = loadSR(store, { id: 'd', name: '管理さん', role: 'admin' });
+  await admS.wrap(null);
+  await ma.callTool('Google Sheets', 'update_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!C2", values: [['同期前']] });
+  await admS.syncNow(); await tick(50);
+  ok(!store.docs.get('sysconf/relay').synced && [...store.docs.values()].some((d) => d && d.st === 'new'), 'admin does not fold before final sync');
+  for (let i = 0; i < 8 && !store.docs.get('sysconf/relay').synced; i++) { await owner.syncNow(); await tick(50); }
+  ok(!!store.docs.get('sysconf/relay').synced, 'owner final sync marks synced');
+  ok(SHEETS.BOOK1['顧客マスタ'][1][2] === '同期前', 'pending write reached the sheet before the switch');
+  let r17 = await mb.callTool('Google Sheets', 'get_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!A4:C4" });
+  ok(r17.payload.values[0][1] === '鈴木(表で直した)', 'last sheet edits pulled in by final sync: ' + JSON.stringify(r17.payload.values));
+  // 18. 切り替え後:社員の書き込みは、管理する人の画面がたたむ。Googleの表は変わらない
+  const before18 = JSON.stringify(SHEETS.BOOK1['顧客マスタ']);
+  await ma.callTool('Google Sheets', 'update_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!C2", values: [['置き場だけ']] });
+  await mb.callTool('Google Sheets', 'append_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!A1", values: [['C9', '新しい人', '新規']] });
+  await admS.syncNow(); await tick(80);
+  ok(![...store.docs.entries()].some(([k, d]) => k.startsWith('appdata/g-sheets/o/') && d.sid === 'BOOK1'), 'ops folded and removed');
+  ok(JSON.stringify(SHEETS.BOOK1['顧客マスタ']) === before18, 'google sheet untouched after switch');
+  const memE = loadSR(store, { id: 'e', name: 'Eさん', role: 'member' }); const me9 = await memE.wrap(null);
+  let r18 = await me9.callTool('Google Sheets', 'get_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'" });
+  ok(r18.payload.values[1][2] === '置き場だけ' && r18.payload.values.some((x) => x[0] === 'C9'), 'fresh member reads folded base: ' + JSON.stringify(r18.payload.values.slice(0, 2)));
+  // 19. 持ち主の画面も置き場を読み書きする
+  let r19 = await om.callTool('Google Sheets', 'get_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!C2" });
+  ok(r19.payload.values[0][0] === '置き場だけ', 'owner reads the store, not the sheet');
+  await om.callTool('Google Sheets', 'update_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!B3", values: [['持ち主が直した']] });
+  await owner.syncNow(); await tick(80);
+  r19 = await me9.callTool('Google Sheets', 'get_values', { spreadsheetId: 'BOOK1', range: "'顧客マスタ'!B3" });
+  ok(r19.payload.values[0][0] === '持ち主が直した' && JSON.stringify(SHEETS.BOOK1['顧客マスタ']) === before18, 'owner write goes to the store only');
+  // 20. keep の表(計算式の表)は、これまでどおりGoogleが正本
+  await ma.callTool('Google Sheets', 'update_values', { spreadsheetId: 'REF', range: "'案件一覧'!B2", values: [['山本邸(改)']] });
+  await admS.syncNow(); await tick(50);
+  ok([...store.docs.values()].some((d) => d && d.sid === 'REF' && d.st === 'new'), 'admin leaves keep-book ops alone');
+  await owner.syncNow(); await tick(80);
+  ok(SHEETS.REF['案件一覧'][1][1] === '山本邸(改)', 'keep-book write reaches google: ' + JSON.stringify(SHEETS.REF['案件一覧'][1]));
+  r19 = await om.callTool('Google Sheets', 'get_values', { spreadsheetId: 'REF', range: "'案件一覧'!B2" });
+  ok(r19.payload.values[0][0] === '山本邸(改)', 'owner reads keep book from google');
+  // 21. 住所:写しには入らない。持ち主には見える(表のころの値も、持ち主が書いた値も)
+  await om.callTool('Google Sheets', 'update_values', { spreadsheetId: 'KIN', range: "'従業員マスタ'!E3", values: [['名古屋市テスト町']] });
+  await owner.syncNow(); await tick(80);
+  const o21 = await om.callTool('Google Sheets', 'get_values', { spreadsheetId: 'KIN', range: "'従業員マスタ'" });
+  ok(o21.payload.values[2][4] === '名古屋市テスト町' && o21.payload.values[1][4] === '大阪府テスト市0', 'owner sees private values: ' + JSON.stringify(o21.payload.values.slice(1, 3)));
+  const m21 = await me9.callTool('Google Sheets', 'get_values', { spreadsheetId: 'KIN', range: "'従業員マスタ'" });
+  ok(!m21.payload.values[2][4] && !m21.payload.values[1][4], 'member does not see private values');
+  ok(![...store.docs.entries()].some(([k, d]) => k.startsWith('appdata/') && /名古屋市テスト町|テスト市0/.test(JSON.stringify(d))), 'private values not in shared store');
+  await me9.callTool('Google Sheets', 'update_values', { spreadsheetId: 'KIN', range: "'従業員マスタ'!E2", values: [['社員が書いた住所']] });
+  await admS.syncNow(); await tick(80);
+  ok(![...store.docs.entries()].some(([k, d]) => /社員が書いた住所/.test(JSON.stringify(d))), 'member private write dropped');
+  // 22. 新しいタブ・まだ無いタブ
+  await ma.callTool('Google Sheets', 'update_spreadsheet', { spreadsheetId: 'BOOK1', requests: [{ addSheet: { properties: { title: 'メモ' } } }] });
+  await ma.callTool('Google Sheets', 'append_values', { spreadsheetId: 'BOOK1', range: "'メモ'!A1", values: [['見出し'], ['1行目']] });
+  await admS.syncNow(); await tick(80);
+  const t22 = await me9.callTool('Google Sheets', 'get_spreadsheet', { spreadsheetId: 'BOOK1' });
+  const r22 = await me9.callTool('Google Sheets', 'get_values', { spreadsheetId: 'BOOK1', range: "'メモ'" });
+  ok(t22.payload.sheets.some((x) => x.properties.title === 'メモ') && r22.payload.values[1][0] === '1行目', 'new tab works in store mode');
+  const e22 = await me9.callTool('Google Sheets', 'get_values', { spreadsheetId: 'BOOK1', range: "'まだ無いタブ'" }).catch((e) => e);
+  ok(e22.payload && !e22.payload.values, 'unknown tab reads empty (no waiting)');
+  // 23. お金の表(持ち主だけ)は、持ち主の画面がたたむ
+  const money0 = JSON.stringify(SHEETS.MONEY);
+  await om.callTool('Google Sheets', 'append_values', { spreadsheetId: 'MONEY', range: "'マスタ'!A1", values: [['N2', '200']] });
+  await admS.syncNow(); await tick(50);
+  ok([...store.docs.entries()].some(([k, d]) => k.startsWith('mgmt/sheets/o/')), 'admin cannot fold owner-only book');
+  await owner.syncNow(); await tick(80);
+  const r23 = await om.callTool('Google Sheets', 'get_values', { spreadsheetId: 'MONEY', range: "'マスタ'" });
+  ok(r23.payload.values.length === 3 && !([...store.docs.keys()].some((k) => k.startsWith('mgmt/sheets/o/'))) && JSON.stringify(SHEETS.MONEY) === money0, 'owner folds owner-only book in store');
+  const st23 = await owner.status(); ok(!st23.failed.length, 'no failed ops in store mode: ' + JSON.stringify(st23.failed.map((f) => f.err)));
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

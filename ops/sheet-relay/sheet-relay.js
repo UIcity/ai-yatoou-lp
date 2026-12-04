@@ -4,7 +4,11 @@
    - 持ち主の画面(取次ぎ役):みんなが使う表の写しを、このページの置き場(db)に置く。みんなが書いた分(書き込みの札)を、本物の表に書く。
    - ほかの人の画面:表を読む・書くかわりに、写しを読み、書き込みの札を置く(Googleのコネクタは要らない)。
    - 置き場:みんなの表は appdata/g-sheets(メンバーが読み書き)、お金・法務の表は mgmt/sheets(管理する人だけ)。
-   - 写しが新しくなるのは、持ち主の画面が開いている間(2分ごと・だれかが書いたとき)。 */
+   - 写しが新しくなるのは、持ち主の画面が開いている間(2分ごと・だれかが書いたとき)。
+   置き場が正本のとき(sysconf/relay の mode:'db'。2026-12-04 v9):
+   - Googleの表は使わない。みんなの書き込み(札)は、置き場の写しに直接たたみこむ。たたむのは、管理する人か持ち主の画面(どれか1つ)。
+   - 切り替えた直後に1回だけ、持ち主の画面が表と最後の突き合わせをする(synced)。それまでは、たたまない。
+   - 住所・生年月日などの列は、写しには入れない。持ち主が書いた値は、持ち主だけの置き場(mgmt/sheets/p)に置く。 */
 (function () {
   'use strict';
   const SERVER = 'Google Sheets';
@@ -42,6 +46,32 @@
   const colN = (a) => { let n = 0; for (const ch of String(a).toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n; };
   const colA = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   const fail = (code, message) => { const e = new Error(message || code); e.code = code; return e; };
+  /* 取次ぎ役の札の版。出すたびに1つ上げる。古い版の画面は、この札を見ると止まる */
+  const REV = 8;
+  /* 正本の切り替え:sysconf/relay {mode:'db', synced} (書けるのは管理する人だけ) */
+  const MODE = { v: null, doc: {} };
+  let modeP = null;
+  function modeNow() {
+    if (!modeP) {
+      modeP = (async () => {
+        const M = await me();
+        if (!M) { MODE.v = 'sheets'; return; }
+        await new Promise((res) => {
+          let first = true;
+          const done = () => { if (first) { first = false; res(); } };
+          try {
+            M.db.doc('sysconf/relay').onSnapshot((snap) => { const d = snap && snap.exists ? snap.data() : null; MODE.doc = d || {}; MODE.v = d && d.mode === 'db' ? 'db' : 'sheets'; done(); }, () => { MODE.v = MODE.v || 'sheets'; done(); });
+          } catch { MODE.v = 'sheets'; done(); }
+          setTimeout(() => { MODE.v = MODE.v || 'sheets'; done(); }, 20000);
+        });
+      })();
+    }
+    return modeP.then(() => MODE.v);
+  }
+  const dbMode = () => MODE.v === 'db';
+  /* keep に入れた表(計算式で動く表)は、まだGoogleの表が正本 */
+  const dbSid = (sid) => dbMode() && !((MODE.doc && Array.isArray(MODE.doc.keep) && MODE.doc.keep) || []).includes(sid);
+  const dbReady = (sid) => !!(MODE.doc && MODE.doc.synced) && (sid == null ? dbMode() : dbSid(sid));
 
   /* 'シート名'!A1:F9 を読む(A1:A、A10:Z、B2、シート名だけ も) */
   function parseRange(range) {
@@ -206,10 +236,11 @@
     if (ent.err) throw ent.err;
     if (ent.meta && ent.meta.err) throw fail('tool_error', ent.meta.err);
     const ops = pending(ent);
-    if (!ent.base) { await want(M, tier, key, sid, tab); throw fail('relay_wait'); }
+    if (!ent.base && !dbReady(sid)) { await want(M, tier, key, sid, tab); throw fail('relay_wait'); }
     const rows = (ent.base || []).map((r) => r.slice());
     for (const o of ops) { try { applyOp(rows, o); } catch { /* 読めない札は飛ばす */ } }
-    if (ent.meta && Date.now() - (ent.meta.at || 0) > 6 * 3600e3) want(M, tier, key, sid, tab);
+    if (ent.meta && Date.now() - (ent.meta.at || 0) > 6 * 3600e3 && !dbReady(sid)) want(M, tier, key, sid, tab);
+    if (M.owner && dbReady(sid)) await sideFill(M, key, sid, tab, rows);
     return { ent, rows, tier, key };
   }
   async function titleState(M, sid) {
@@ -220,7 +251,7 @@
     if (ent.err) throw ent.err;
     const titles = (ent.base || []).map((t) => ({ id: t.id, title: t.title }));
     for (const o of pending(ent)) if (o.tool === 'update_spreadsheet' && !titles.some((t) => t.title === o.tab)) titles.push({ id: -1, title: o.tab });
-    if (!ent.base && !titles.length) { await want(M, tier, key, sid, null); throw fail('relay_wait'); }
+    if (!ent.base && !titles.length && !dbReady(sid)) { await want(M, tier, key, sid, null); throw fail('relay_wait'); }
     return { ent, titles, tier, key };
   }
   async function putOp(M, st, op) {
@@ -231,6 +262,53 @@
     catch (e) { throw await classify(M, st.tier, e); }
     st.ent.ops.set(id, { ...doc, _local: true });
     return id;
+  }
+  /* 持ち主だけの列の置き場(mgmt/sheets/p/<タブ>):{ m: { 1列目の値: { 列番号: 値 } } } */
+  const privCols = (head, sid, tab) => { const re2 = HIDE_TAB.get(sid + '\n' + tab); return re2 ? (Array.isArray(head) ? head : []).map((h, i) => (re2.test(norm(h)) ? i : -1)).filter((i) => i >= 0) : []; };
+  const SIDE = new Map();
+  async function sideGet(M, key) {
+    const c = SIDE.get(key);
+    if (c && Date.now() - c.at < 20000) return c.m;
+    let m = {};
+    try { const snap = await M.db.doc(`${BASE.adm}/p/${key}`).get(); m = (snap && snap.exists && snap.data().m) || {}; } catch { m = {}; }
+    SIDE.set(key, { at: Date.now(), m });
+    return m;
+  }
+  async function sideFill(M, key, sid, tab, rows) {
+    const pc = privCols(rows[0], sid, tab);
+    if (!pc.length) return;
+    const m = await sideGet(M, key);
+    for (let r = 1; r < rows.length; r++) { const id = norm((rows[r] || [])[0]); const v = id && m[id]; if (v) for (const c of pc) if (v[c] != null && str(v[c]) !== '') putCell(rows, r, c, str(v[c])); }
+  }
+  async function sidePut(M, key, items) {
+    if (!items.length) return;
+    const ref = M.db.doc(`${BASE.adm}/p/${key}`);
+    const snap = await ref.get().catch(() => null);
+    const m = (snap && snap.exists && snap.data().m) || {};
+    for (const [id, c, v] of items) { if (!id) continue; m[id] = { ...(m[id] || {}), [c]: str(v) }; }
+    await ref.set({ k: key, m, at: Date.now() });
+    SIDE.set(key, { at: Date.now(), m });
+  }
+  /* 置き場が正本のとき:書く値から、持ち主だけの列を抜く。持ち主の値は、持ち主だけの置き場へ。ほかの人の値は置かない */
+  async function stripPrivate(M, st, sid, R, tool, values) {
+    const head = st.rows[0] || (R.r1 === 1 ? values[0] : null);
+    const hc = hideCols(head, sid, R.tab), pc = privCols(head, sid, R.tab);
+    if (!hc.length) return values;
+    const c0 = R.c1 - 1, items = [];
+    const base = tool === 'append_values' ? lastRow(st.rows) : R.r1 - 1;
+    const out = values.map((row, i) => {
+      const r = base + i;
+      if (r === 0 || !Array.isArray(row)) return row;
+      const id = norm(c0 === 0 ? row[0] : (st.rows[r] || [])[0]);
+      return row.map((v, j) => {
+        const c = c0 + j;
+        if (!hc.includes(c)) return v;
+        if (v != null && str(v) !== '' && M.owner && pc.includes(c)) items.push([id, c, v]);
+        return v == null ? v : '';
+      });
+    });
+    if (M.owner) await sidePut(M, tabKey(sid, R.tab), items);
+    return out;
   }
   async function relayCall(M, tool, input) {
     const sid = String((input && input.spreadsheetId) || '');
@@ -274,8 +352,9 @@
       return values.length ? { range: input.range, majorDimension: 'ROWS', values } : { range: input.range, majorDimension: 'ROWS' };
     }
     if (tool === 'update_values' || tool === 'append_values') {
-      const values = ((input && input.values) || []).map((r) => (r || []).map((v) => (v === null || v === undefined ? v : typeof v === 'object' ? str(JSON.stringify(v)) : v)));
+      let values = ((input && input.values) || []).map((r) => (r || []).map((v) => (v === null || v === undefined ? v : typeof v === 'object' ? str(JSON.stringify(v)) : v)));
       const st = await tabState(M, sid, R.tab);
+      if (dbReady(sid)) values = await stripPrivate(M, st, sid, R, tool, values);
       const g = tool === 'update_values' ? guardOf(st.rows, R, values) : [];
       await putOp(M, st, { sid, tab: R.tab, tool, range: input.range, values, g });
       const n = values.reduce((a, r) => a + (r || []).length, 0);
@@ -286,6 +365,7 @@
   /* ほかの人の画面で使う mcp。Googleスプレッドシートは取次ぎへ。ほかのコネクタは、その人のものをそのまま使う */
   async function wrap(real) {
     const M = await me();
+    if (M) { await modeNow(); if (M.admin && !M.owner) helper(M); }
     /* サインインしていない(この画面で名前と置き場が使えない)ときは、会社の表は使えない。持ち主の表を、自分のGoogleで読みに行かない */
     if (!M) {
       if (!real) return null;
@@ -311,12 +391,13 @@
   const BR = { on: false, real: null, M: null, busy: false, timer: 0, soon: 0, lastTitles: 0, last: 0, lastErr: '', touched: new Map(), tabs: new Map(), metas: new Map(), tabId: Math.random().toString(36).slice(2), unsub: [] };
   const rcall = async (tool, input) => payloadOf(await BR.real.callTool(SERVER, tool, input, { cache: false }));
   function soon(ms) { clearTimeout(BR.soon); BR.soon = setTimeout(() => cycle(false), ms == null ? 4000 : ms); }
-  async function lease() {
-    const ref = BR.M.db.doc(`${BASE.sh}/x/lease`);
+  async function lease(B, name) {
+    const ref = BR.M.db.doc(`${B || BASE.sh}/x/${name || 'lease'}`);
     const s = await ref.get().catch(() => null), v = s && s.exists ? s.data() : null;
-    /* r:7 の印がない札は、直す前の古い画面(PINやお金のタブを写してしまう)か、それを止めるための札。新しい画面はそれを待たずに取る(2026-12-04。出すたびに r を1つ上げる) */
-    if (v && v.id !== BR.tabId && v.until > Date.now() && v.r >= 7) return false;
-    await ref.set({ id: BR.tabId, until: Date.now() + 5 * 60e3, who: BR.M.name || '', r: 7 });
+    /* 今の版(REV)からは、札は30日もつ(古い版の画面は、その間ずっと待つ)。生きているかは beat(5分)で見る */
+    if (v && v.id !== BR.tabId && v.r >= REV && (v.beat || 0) > Date.now() - 5 * 60e3) return false;
+    /* 古い版(r が REV より小さい・r が無い)の札は、待たずに取る */
+    await ref.set({ id: BR.tabId, until: Date.now() + 30 * 864e5, beat: Date.now(), who: BR.M.name || '', r: REV });
     if (v && v.id === BR.tabId) return true;
     await new Promise((r) => setTimeout(r, 900));
     const s2 = await ref.get().catch(() => null);
@@ -361,6 +442,9 @@
       throw e;
     }
     const hc = hideCols(rows[0], sid, tab); HIDE.set(key, hc);
+    /* 住所などの値は、持ち主だけの置き場にも残す(置き場が正本になっても、持ち主には見える) */
+    const pc = privCols(rows[0], sid, tab);
+    if (pc.length && BR.M.owner) { const items = []; for (let r = 1; r < rows.length; r++) for (const c of pc) { const v = (rows[r] || [])[c]; if (v != null && str(v) !== '') items.push([norm(rows[r][0]), c, v]); } if (items.length) await sidePut(BR.M, key, items).catch(() => null); }
     if (hc.length) rows = rows.map((r, i) => (i === 0 || !Array.isArray(r) ? r : r.map((v, c) => (hc.includes(c) ? '' : v))));
     const json = JSON.stringify(rows), h = hash(json);
     if (json.length > MAX_JSON) { await ref.set({ k: key, sid, tab, err: 'この表は大きすぎるので、写せません(Googleスプレッドシートで直接見てください)', at: Date.now(), done: doneIds }); BR.metas.set(key, { at: Date.now() }); return; }
@@ -384,11 +468,21 @@
     if (!BR.on || BR.busy) return;
     BR.busy = true;
     try {
-      if (!(await lease())) { BR.lastErr = 'ほかの画面が取次ぎ役をしています'; return; }
-      let budget = MAX_READS;
+      await modeNow();
+      if (dbMode()) { await dbCycle(); return; }
+      if (!BR.real || !BR.M.owner) return;
+      if ((await sheetsCycle(full, 0)) === false) { BR.lastErr = 'ほかの画面が取次ぎ役をしています'; return; }
+      BR.last = Date.now(); BR.lastErr = '';
+    } catch (e) { BR.lastErr = String((e && (e.message || e.code)) || e).slice(0, 200); }
+    finally { BR.busy = false; }
+  }
+  /* 表が正本のときの見回り。cutAt を付けると、切り替えの最後の突き合わせ(cutAt より前に写したタブを、全部写し直す)。残りの数を返す */
+  async function sheetsCycle(full, cutAt) {
+      if (!(await lease())) return false;
+      let budget = MAX_READS, left = 0;
       /* 表のタブの一覧(30分ごと) */
       if (full || Date.now() - BR.lastTitles > TITLES_MS) {
-        for (const sid of ALL_SIDS) { try { await mirrorTitles(tierOf(sid), sid, []); } catch (e) { if (e && e.code !== 'tool_error') throw e; } budget--; }
+        for (const sid of ALL_SIDS) { if (dbReady(sid)) continue; try { await mirrorTitles(tierOf(sid), sid, []); } catch (e) { if (e && e.code !== 'tool_error') throw e; } budget--; }
         BR.lastTitles = Date.now();
       }
       for (const tier of TIERS) {
@@ -398,7 +492,7 @@
         const work = new Map(); /* key → {sid, tab, done:[]} */
         const mark = (o) => { const k = o.k; if (!work.has(k)) work.set(k, { sid: o.sid, tab: o.tool === 'update_spreadsheet' ? null : o.tab, done: [] }); return work.get(k); };
         for (const o of all) {
-          if (o.st === 'failed') continue;
+          if (o.st === 'failed' || dbReady(o.sid)) continue;
           const w = mark(o);
           if (o.st === 'done') { w.done.push(o.id); continue; }
           try { await applyReal(o); await BR.M.db.doc(`${B}/o/${o.id}`).update({ st: 'done', dt: Date.now() }); w.done.push(o.id); }
@@ -407,7 +501,7 @@
             await BR.M.db.doc(`${B}/o/${o.id}`).update({ st: 'failed', err: String((e && e.message) || (e && e.code) || e).slice(0, 300), dt: Date.now() }).catch(() => null);
           }
         }
-        for (const [k, v] of BR.touched) if (tierOf(v.sid, v.tab) === tier && !work.has(k)) work.set(k, { sid: v.sid, tab: v.tab, done: [] });
+        for (const [k, v] of BR.touched) if (tierOf(v.sid, v.tab) === tier && !work.has(k) && !dbReady(v.sid)) work.set(k, { sid: v.sid, tab: v.tab, done: [] });
         /* 書いた表・タブを足した表は、すぐ写し直す */
         for (const [k, w] of work) {
           if (w.tab) await mirrorTab(tierOf(w.sid, w.tab), w.sid, w.tab, w.done); else await mirrorTitles(tier, w.sid, w.done);
@@ -421,24 +515,111 @@
           for (const d of metas) { if (d.id.includes('_')) continue; const v = d.data(); BR.metas.set(d.id, { at: v.at || 0, err: v.err, v: v.v }); }
           const ws = await BR.M.db.collection(`${B}/w`).get().then((x) => x.docs, () => []);
           const hot = new Set();
-          for (const d of ws) { const v = d.data(); if (!v || !v.sid) continue; if (!v.tab) { if (!BR.metas.has(sidKey(v.sid))) await mirrorTitles(tier, v.sid, []).catch(() => null); continue; } if (tierOf(v.sid, v.tab) !== tier) continue; const k = tabKey(v.sid, v.tab); hot.add(k); if (!BR.tabs.has(k)) BR.tabs.set(k, { tier, sid: v.sid, tab: v.tab }); }
+          for (const d of ws) { const v = d.data(); if (!v || !v.sid || dbReady(v.sid)) continue; if (!v.tab) { if (!BR.metas.has(sidKey(v.sid))) await mirrorTitles(tier, v.sid, []).catch(() => null); continue; } if (tierOf(v.sid, v.tab) !== tier) continue; const k = tabKey(v.sid, v.tab); hot.add(k); if (!BR.tabs.has(k)) BR.tabs.set(k, { tier, sid: v.sid, tab: v.tab }); }
           const now = Date.now();
-          const cand = [...BR.tabs.entries()].filter(([, t]) => t.tier === tier).map(([k, t]) => { const m = BR.metas.get(k); const age = m ? now - (m.at || 0) : Infinity; return { k, t, age, pri: !m || m.v !== 2 ? 0 : hot.has(k) && age > HOT_MS ? 1 : age > COLD_MS ? 2 : 9 }; })
-            .filter((c) => c.pri < 9).sort((a, b) => a.pri - b.pri || b.age - a.age);
-          for (const c of cand) { if (budget <= 0) break; await mirrorTab(tier, c.t.sid, c.t.tab, [], undefined); budget--; }
-        }
+          const cand = [...BR.tabs.entries()].filter(([, t]) => t.tier === tier && !dbReady(t.sid)).map(([k, t]) => { const m = BR.metas.get(k); const age = m ? now - (m.at || 0) : Infinity; return { k, t, age, pri: !m || m.v !== 2 ? 0 : hot.has(k) && age > HOT_MS ? 1 : age > COLD_MS ? 2 : 9 }; })
+            .filter((c) => (cutAt ? !BR.metas.get(c.k) || (BR.metas.get(c.k).at || 0) < cutAt : c.pri < 9)).sort((a, b) => a.pri - b.pri || b.age - a.age);
+          let used = 0;
+          for (const c of cand) { if (budget <= 0) break; await mirrorTab(tier, c.t.sid, c.t.tab, [], undefined); budget--; used++; }
+          left += cand.length - used;
+        } else left++;
       }
+      return left;
+  }
+  /* ================= 置き場が正本のとき ================= */
+  async function dbCycle() {
+    if (!dbReady()) {
+      /* 切り替えた直後:持ち主の画面が、表との最後の突き合わせをする。終わるまで、たたまない */
+      if (!BR.real || !BR.M.owner) { BR.lastErr = '持ち主の画面で、表との最後の突き合わせを待っています'; return; }
+      const cutAt = Number(MODE.doc.at) || Date.now();
+      const left = await sheetsCycle(!BR.cutTitles, cutAt);
+      if (left === false) { BR.lastErr = 'ほかの画面が取次ぎ役をしています'; return; }
+      BR.cutTitles = true;
+      if (left === 0 && !BR.touched.size) {
+        const o1 = await BR.M.db.collection(`${BASE.sh}/o`).where('st', '==', 'new').get();
+        const o2 = await BR.M.db.collection(`${BASE.adm}/o`).where('st', '==', 'new').get();
+        if (!o1.docs.length && !o2.docs.length) await BR.M.db.doc('sysconf/relay').update({ synced: Date.now(), syncedBy: BR.M.name || '' });
+      }
+      soon(30000); /* Googleの読み込みの上限(1分60回)を超えないように、30秒あける */
       BR.last = Date.now(); BR.lastErr = '';
-    } catch (e) { BR.lastErr = String((e && (e.message || e.code)) || e).slice(0, 200); }
-    finally { BR.busy = false; }
+      return;
+    }
+    let err = '';
+    /* まだGoogleが正本の表(keep)は、これまでどおり持ち主の画面が突き合わせる */
+    if (BR.real && BR.M.owner && ((await sheetsCycle(false, 0)) === false)) err = 'ほかの画面が取次ぎ役をしています';
+    for (const tier of TIERS) {
+      if (tier === 'adm' && !BR.M.owner) continue;
+      if (!(await lease(BASE[tier], "fold"))) continue;
+      await compact(tier);
+    }
+    BR.last = Date.now(); BR.lastErr = err;
+  }
+  /* みんなの書き込み(札)を、写しにたたみこむ。札を書いた順に当てる */
+  async function compact(tier) {
+    const B = BASE[tier], db = BR.M.db;
+    const snap = await db.collection(`${B}/o`).get();
+    const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const groups = new Map();
+    for (const o of all) { if (!o || !o.k || o.st === 'failed' || !dbReady(o.sid)) continue; if (!groups.has(o.k)) groups.set(o.k, []); groups.get(o.k).push(o); }
+    let n = 0;
+    for (const [k, ops] of groups) {
+      if (n++ >= 40) { soon(3000); break; }
+      try {
+        if (k.charAt(0) === 's') await foldTitles(B, k, ops); else await foldTab(B, k, ops);
+        for (const o of ops) await db.doc(`${B}/o/${o.id}`).delete().catch(() => null);
+      } catch (e) {
+        const err = String((e && e.message) || (e && e.code) || e).slice(0, 300);
+        for (const o of ops) if (o.st !== 'done') await db.doc(`${B}/o/${o.id}`).update({ st: 'failed', err, dt: Date.now() }).catch(() => null);
+      }
+    }
+  }
+  async function foldTab(B, k, ops) {
+    const db = BR.M.db, ref = db.doc(`${B}/t/${k}`);
+    const s0 = await ref.get(), old = s0 && s0.exists ? s0.data() : null;
+    if (old && old.err) throw fail('tool_error', old.err);
+    let rows = [];
+    if (old && old.rows) rows = old.rows;
+    else if (old && old.n) {
+      const parts = await Promise.all(Array.from({ length: old.n }, (_, i) => db.doc(`${B}/${old.v === 2 ? 'c' : 't'}/${k}_${old.g}_${i}`).get()));
+      if (!parts.every((p) => p && p.exists)) throw fail('broken', '写しの一部が見つかりません');
+      rows = parts.flatMap((p) => p.data().rows || []);
+    }
+    rows = rows.map((r) => (Array.isArray(r) ? r.slice() : []));
+    for (const o of ops) if (o.st !== 'done') { try { applyOp(rows, o); } catch { /* 読めない札は飛ばす */ } }
+    rows = cleanRows(rows);
+    const json = JSON.stringify(rows);
+    if (json.length > MAX_JSON) throw fail('too_big', 'この表は大きすぎるので、これ以上書けません');
+    const parts = chunks(rows), g = ((old && old.g) || 0) + 1, sid = ops[0].sid, tab = ops[0].tab;
+    for (let i = 0; i < parts.length; i++) await db.doc(`${B}/c/${k}_${g}_${i}`).set({ k, g, rows: parts[i] });
+    const done = [...((old && old.done) || []), ...ops.map((o) => o.id)].slice(-300);
+    await ref.set({ v: 2, k, sid, tab, h: hash(json), g, n: parts.length, nr: rows.length, at: Date.now(), done });
+    if (old && old.g) for (let i = 0; i < (old.n || 0); i++) db.doc(`${B}/${old.v === 2 ? 'c' : 't'}/${k}_${old.g}_${i}`).delete().catch(() => null);
+  }
+  async function foldTitles(B, k, ops) {
+    const db = BR.M.db, ref = db.doc(`${B}/s/${k}`);
+    const s0 = await ref.get(), old = s0 && s0.exists ? s0.data() : null;
+    const titles = ((old && old.titles) || []).slice();
+    let next = titles.reduce((a, t) => Math.max(a, Number(t.id) || 0), 0) + 1;
+    for (const o of ops) if (o.st !== 'done' && o.tab && !titles.some((t) => t.title === o.tab)) titles.push({ id: next++, title: o.tab });
+    const done = [...((old && old.done) || []), ...ops.map((o) => o.id)].slice(-300);
+    await ref.set({ k, sid: ops[0].sid, titles, at: Date.now(), done });
+  }
+  /* 管理する人の画面(持ち主でない):置き場が正本のときだけ、たたむのを手伝う */
+  function helper(M) {
+    if (BR.on) return;
+    BR.on = true; BR.M = M; BR.real = null;
+    try { BR.unsub.push(M.db.collection(`${BASE.sh}/o`).where('st', '==', 'new').onSnapshot((s) => { if (s.docs.length && dbMode()) soon(15000); }, () => {})); } catch { /* なし */ }
+    BR.timer = setInterval(() => cycle(false), CYCLE_MS);
+    setTimeout(() => cycle(true), 8000);
   }
   async function bridge(real) {
     if (BR.on || !real) return false;
     const M = await me();
     if (!M || !M.owner) return false;
     BR.on = true; BR.real = real; BR.M = M;
+    modeNow();
     for (const tier of TIERS) {
-      try { BR.unsub.push(M.db.collection(`${BASE[tier]}/o`).where('st', '==', 'new').onSnapshot((s) => { if (s.docs.length) soon(4000); }, () => {})); } catch { /* なし */ }
+      try { BR.unsub.push(M.db.collection(`${BASE[tier]}/o`).where('st', '==', 'new').onSnapshot((s) => { if (s.docs.length) soon(dbReady() ? 8000 : 4000); }, () => {})); } catch { /* なし */ }
       try { let first = true; BR.unsub.push(M.db.collection(`${BASE[tier]}/w`).onSnapshot(() => { if (first) { first = false; return; } soon(3000); }, () => {})); } catch { /* なし */ }
     }
     BR.timer = setInterval(() => cycle(false), CYCLE_MS);
@@ -451,6 +632,17 @@
     const o = {};
     for (const k of ['watchTool', 'describeTool', 'listTools', 'server']) if (typeof real[k] === 'function') o[k] = real[k].bind(real);
     o.callTool = (server, tool, input, opts) => {
+      if (server === SERVER && input && input.spreadsheetId) {
+        /* 置き場が正本(突き合わせ済み)なら、持ち主の画面も表ではなく置き場を読み書きする */
+        return modeNow().then(async () => {
+          const M = dbReady(String(input.spreadsheetId)) ? await me() : null;
+          if (M) return { payload: await relayCall(M, tool, input || {}) };
+          return tapReal(server, tool, input, opts);
+        });
+      }
+      return real.callTool(server, tool, input, opts);
+    };
+    const tapReal = (server, tool, input, opts) => {
       const p = real.callTool(server, tool, input, opts);
       if (server === SERVER && input && input.spreadsheetId) {
         try {
