@@ -43,10 +43,10 @@
   html body #homeView nav.g-nav .tab-dot { background: #2156D9; box-shadow: 0 0 0 2px #F7F9FF; }
   html body #homeView nav.g-nav .g-add { box-shadow: 0 0 0 3px #F7F9FF, 0 6px 16px rgba(184, 51, 106, .40); }
 }
-/* スマホの＋:押した手ごたえ(2026-12-04 オーナーの依頼)。押すとすっと沈み、はなすとカチッとはね返る */
+/* スマホの＋:押した手ごたえ(2026-12-04 オーナーの依頼)。押すとぐっと深く沈み(へこんだ影)、はなすとカチッとはね返る */
 @media (max-width: 899.98px) {
-  html body #homeView .g-nav .g-add { transition: transform .28s cubic-bezier(.3, 1.9, .55, 1), filter .2s ease, box-shadow .2s ease; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  html body #homeView .g-nav .g-add:active, html body #homeView .g-nav .g-add.is-press { transform: translateX(-50%) scale(.86); filter: brightness(.86); box-shadow: 0 0 0 3px #F7F9FF, 0 1px 3px rgba(184, 51, 106, .45); transition: transform .06s ease-out, filter .06s ease-out, box-shadow .06s ease-out; }
+  html body #homeView .g-nav .g-add { transition: transform .34s cubic-bezier(.3, 2.1, .5, 1), filter .22s ease, box-shadow .22s ease; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html body #homeView .g-nav .g-add:active, html body #homeView .g-nav .g-add.is-press { transform: translateX(-50%) translateY(4px) scale(.80); background: linear-gradient(160deg, #A3305F, #7C1C45); filter: none; box-shadow: 0 0 0 3px #F7F9FF, inset 0 4px 9px rgba(70, 0, 30, .55), 0 0 1px rgba(184, 51, 106, .30); transition: transform .09s cubic-bezier(.2, .8, .3, 1), filter .09s ease-out, box-shadow .09s ease-out; }
 }
 @media (max-width: 899.98px) and (prefers-reduced-motion: reduce) {
   html body #homeView .g-nav .g-add, html body #homeView .g-nav .g-add.is-press { transition: none; }
