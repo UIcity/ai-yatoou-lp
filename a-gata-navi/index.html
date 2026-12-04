@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A型経営ナビ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+/* VOICE: 経営の右腕。数字は新聞のグラフ面のように率直に、制度の話はやさしく。
+   IDEA: 事業所の「月次の経営報告書」— 一面に今月の結論、めくると制度・人・書類。
+   PICTURE: 開業から18ヶ月の資金カーブ（月次損益の棒＋累積キャッシュの線）。
+   COLOUR and TYPE: 白地・墨#121212・赤#e3120b（警告と要点）・スレート#2e6f8e（黒字側）・淡い面#e3ecf0。Noto Serif JPの見出し、Source Serif 4の数字。
+   LAYOUT: 赤いタブ＋見出し、横スクロールのタブ列、各面は罫線で区切ったパネル。600px未満は1列。 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef0);--mut:light-dark(#5b6670,#9fb0ba);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#6fb3d3);--pn:light-dark(#e3ecf0,#18262e);--ln:light-dark(#cfd8dd,#2a3a44);--card:light-dark(#fff,#132028);--ok:light-dark(#2e6f8e,#6fb3d3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif JP",serif;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:clamp(22px,3vw,30px);margin-bottom:6px}h3{font-size:18px;margin:0 0 6px}
+.num{font-family:"Source Serif 4",serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.band{padding:clamp(20px,3.4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.top{padding:0 max(5vw,16px);border-bottom:1px solid var(--ln)}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:6px 12px;margin-top:0}
+.hd{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px;padding:14px 0 12px}
+.hd p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.sync{font-size:13px;color:var(--mut)}
+nav.scroll{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin;max-width:1240px;margin:0 auto}
+nav a{flex:none;padding:12px 14px;color:var(--ink);text-decoration:none;font-size:15px;border-bottom:3px solid transparent;min-height:44px}
+nav a[aria-current=page]{border-color:var(--red);font-weight:700}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.lede{color:var(--mut);max-width:70ch;margin:4px 0 18px}
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sp{grid-column:1/-1}
+.panel{background:var(--pn);padding:18px}
+.card{border-top:1px solid var(--ink);padding-top:10px}
+.kpi .l{font-size:13px;color:var(--mut)}.kpi .v{font-size:clamp(24px,3vw,34px);line-height:1.15}.kpi .s{font-size:13px;color:var(--mut)}
+.big{font-size:clamp(40px,7vw,72px);line-height:1}
+.neg{color:var(--red)}.pos{color:var(--ok)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:stretch}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+label.f{display:block;font-size:14px;color:var(--mut);margin-bottom:10px}
+label.f span.h{display:block;font-size:13px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--ln);border-radius:4px;padding:9px 10px;min-height:44px;width:100%;margin-top:3px}
+textarea{min-height:110px;line-height:1.6}
+input[type=checkbox]{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--red);flex:none}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:4px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chk{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);align-items:flex-start}
+.chk b{font-weight:500}.chk small{display:block;color:var(--mut);font-size:13px;line-height:1.55}
+.chk.done b{text-decoration:line-through;color:var(--mut)}
+.phase{margin-bottom:22px}.phase h3 small{font-family:"Noto Sans JP",sans-serif;font-weight:400;font-size:13px;color:var(--mut);margin-left:8px}
+.bar{height:10px;background:var(--ln);position:relative}.bar>i{position:absolute;inset:0 auto 0 0;background:var(--red)}
+.bar.ok>i{background:var(--sl)}
+.alert{padding:10px 12px;border-left:4px solid var(--red);background:var(--card);margin-bottom:8px;font-size:15px}
+.alert.info{border-color:var(--sl)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid currentColor;border-radius:99px;margin-right:6px;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500}
+td.r,th.r{text-align:right}
+td input,td select{min-height:38px;padding:5px 7px;margin:0}
+pre,.scroll{overflow-x:auto}
+.out{white-space:pre-wrap;background:var(--card);border:1px solid var(--ln);padding:14px;font-size:15px;line-height:1.7;max-height:560px;overflow:auto}
+.chat{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;padding:4px}
+.msg{padding:10px 14px;max-width:85%;white-space:pre-wrap;line-height:1.7}
+.msg.u{align-self:flex-end;background:var(--ink);color:var(--bg)}.msg.a{align-self:flex-start;background:var(--pn)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chips button{background:transparent;color:var(--ink);font-size:14px;min-height:38px}
+details{border-top:1px solid var(--ln);padding:10px 0}summary{cursor:pointer;font-weight:500;min-height:32px}
+.note{font-size:13px;color:var(--mut)}
+.fund{border-top:1px solid var(--ln);padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}
+.fund h3{font-size:17px}.fund p{margin:2px 0;font-size:15px}.fund .meta{font-size:13px;color:var(--mut)}
+.fit{font-size:13px;font-weight:700;white-space:nowrap}
+.fit.high{color:var(--red)}.fit.mid{color:var(--sl)}.fit.low{color:var(--mut);font-weight:400}
+.gauge{display:grid;grid-template-columns:7em minmax(0,1fr) 6em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.gauge .num{text-align:right}
+.mbar{display:none}
+@media(max-width:900px){.mbar{display:flex;position:sticky;bottom:0;justify-content:space-between;gap:10px;background:var(--ink);color:var(--bg);padding:10px 14px;margin:10px calc(-1*max(5vw,16px)) 0;font-size:15px;z-index:2}}
+footer{border-top:1px solid var(--ln);color:var(--mut);font-size:13px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)!important}.two .panel[style*=sticky]{position:static!important}.hero{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}.g4.kp{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.msg{max-width:95%}}
+@media(prefers-reduced-motion:no-preference){.bar>i{transition:width .5s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <span class="tab">就労継続支援A型</span>
+    <div class="hd">
+      <div><h1>A型経営ナビ</h1><p>ゼロから開業して、黒字で続けるための全部入りアプリ</p></div>
+      <div class="sync" id="sync">この端末に保存</div>
+    </div>
+  </div>
+  <nav class="scroll" id="nav" aria-label="画面">
+    <a href="#home">ホーム</a><a href="#start">開業ロードマップ</a><a href="#sim">収支シミュレーター</a><a href="#score">スコア計算</a><a href="#money">給付・助成金ナビ</a><a href="#people">利用者・職員</a><a href="#records">月次実績</a><a href="#comply">減算チェック</a><a href="#docs">書類づくり</a><a href="#ai">AI相談</a><a href="#basics">制度のきほん</a>
+  </nav>
+</header>
+
+<main>
+<!-- HOME -->
+<section class="view band" id="v-home"><div class="wrap">
+  <div class="hero">
+    <div>
+      <div class="note" id="h-cap">定員20名・フル稼働時の月次見込み</div>
+      <h2 id="h-title">毎月の営業利益</h2>
+      <div class="big num" id="h-profit">—</div>
+      <p class="lede" id="h-sum"></p>
+      <div class="grid g2" style="gap:14px">
+        <div class="card kpi"><div class="l">開業に必要な資金</div><div class="v num" id="h-need">—</div><div class="s">入金待ちと赤字期間を含む</div></div>
+        <div class="card kpi"><div class="l">黒字になる利用者数</div><div class="v num" id="h-be">—</div><div class="s">1日あたり平均</div></div>
+        <div class="card kpi"><div class="l">生産活動の余力</div><div class="v num" id="h-prod">—</div><div class="s">生産活動収支−利用者賃金</div></div>
+        <div class="card kpi"><div class="l">基本報酬の区分</div><div class="v num" id="h-band">—</div><div class="s" id="h-band-s"></div></div>
+      </div>
+    </div>
+    <div>
+      <h3>開業から18ヶ月の資金の動き</h3>
+      <div class="fig" id="h-fig"><svg id="h-svg" role="img" aria-label="月次損益と累積キャッシュのグラフ"></svg></div>
+      <div class="legend"><span><i style="background:var(--sl)"></i>月次損益（黒字）</span><span><i style="background:var(--red)"></i>月次損益（赤字）</span><span><i style="background:var(--ink);height:3px"></i>手元資金の累計（開業準備費を含む）</span></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:28px">
+    <div><h3>いま気をつけること</h3><div id="h-alerts"></div></div>
+    <div><h3>次にやること</h3><div id="h-next"></div><div class="row" style="margin-top:8px"><span class="note" id="h-road"></span></div><div class="bar" style="margin-top:6px"><i id="h-roadbar" style="width:0"></i></div></div>
+  </div>
+  <p class="note" style="margin-top:22px">数字はすべて「収支シミュレーター」の入力から計算しています。最初はサンプル値（定員20名・平均18名利用・新規開設1年目）が入っています。</p>
+</div></section>
+
+<!-- ROADMAP -->
+<section class="view band" id="v-start"><div class="wrap">
+  <h2>開業ロードマップ</h2>
+  <p class="lede">法人も物件も人もない状態から、開所して毎月回すまでの順番です。チェックすると保存され、ホームの「次にやること」が進みます。</p>
+  <div class="row" style="margin-bottom:18px"><span class="note" id="r-prog"></span></div>
+  <div id="r-list"></div>
+</div></section>
+
+<!-- SIM -->
+<section class="view band" id="v-sim"><div class="wrap">
+  <h2>収支シミュレーター</h2>
+  <p class="lede">数字を変えると、右の結果とホームがすぐ変わります。黒字の鍵は「利用者数」「スコア区分」「生産活動の利益が賃金を上回るか」の3つです。</p>
+  <div class="grid two" style="grid-template-columns:minmax(0,5fr) minmax(0,7fr)" id="sim-grid">
+    <div>
+      <details open><summary>規模と利用</summary>
+        <div class="grid g2" style="gap:0 14px;margin-top:8px">
+          <label class="f">定員（人）<input type="number" min="10" data-bind="sim.cap"></label>
+          <label class="f">1日の平均利用者数<input type="number" min="0" step="0.5" data-bind="sim.users"></label>
+          <label class="f">月の開所日数<input type="number" min="1" max="31" data-bind="sim.days"></label>
+          <label class="f">人員配置<select data-bind="sim.ratio"><option value="7.5">7.5:1（報酬が高い）</option><option value="10">10:1</option></select></label>
+          <label class="f sp" style="grid-column:1/-1">基本報酬の区分<select data-bind="sim.band" id="sim-band"></select></label>
+          <label class="f">1単位の単価（円）<input type="number" step="0.01" data-bind="sim.price"><span class="h">地域区分で10.00〜11円台</span></label>
+          <label class="f">基本報酬を手入力（単位/日）<input type="number" data-bind="sim.unitOverride" placeholder="空欄で自動"><span class="h">定員21名以上はこちら</span></label>
+        </div>
+      </details>
+      <details open><summary>加算</summary>
+        <div class="grid g2" style="gap:0 14px;margin-top:8px">
+          <label class="f">送迎を使う利用者の割合（%）<input type="number" min="0" max="100" data-bind="sim.sougei"><span class="h">送迎加算Ⅰ 21単位×往復</span></label>
+          <label class="f">食事提供の対象者の割合（%）<input type="number" min="0" max="100" data-bind="sim.meal"><span class="h">食事提供体制加算 30単位/日</span></label>
+          <label class="f">福祉専門職員配置等加算<select data-bind="sim.senmon"><option value="0">なし</option><option value="6">Ⅲ 6単位</option><option value="10">Ⅱ 10単位</option><option value="15">Ⅰ 15単位</option></select></label>
+          <label class="f">欠席時対応（回/月）<input type="number" min="0" data-bind="sim.absent"><span class="h">94単位/回、1人月4回まで</span></label>
+          <label class="f">処遇改善加算率（%）<input type="number" step="0.1" data-bind="sim.shogu"><span class="h">R8.6〜 Ⅰイ10.8／Ⅰロ11.2。全額職員の賃金へ</span></label>
+          <label class="f">新しく利用を始める人（人/月）<input type="number" min="0" data-bind="sim.newUsers"><span class="h">初期加算 30単位×30日</span></label>
+        </div>
+      </details>
+      <details open><summary>利用者の賃金と生産活動</summary>
+        <div class="grid g2" style="gap:0 14px;margin-top:8px">
+          <label class="f">利用者の時給（円）<input type="number" data-bind="sim.wage"><span class="h">地域の最低賃金以上</span></label>
+          <label class="f">1日の労働時間（h）<input type="number" step="0.25" data-bind="sim.hours"></label>
+          <label class="f">利用者賃金の法定福利率（%）<input type="number" step="0.1" data-bind="sim.ub"></label>
+          <label class="f">生産活動の売上（円/月）<input type="number" step="10000" data-bind="sim.prodSales"></label>
+          <label class="f">生産活動の経費（円/月）<input type="number" step="10000" data-bind="sim.prodCost"><span class="h">材料・外注・作業用の消耗品</span></label>
+        </div>
+      </details>
+      <details open><summary>職員と固定費</summary>
+        <div class="grid g2" style="gap:0 14px;margin-top:8px">
+          <label class="f">管理者兼サビ管の月給<input type="number" step="10000" data-bind="sim.mgr"></label>
+          <label class="f">指導員・支援員（常勤換算 人）<input type="number" step="0.1" data-bind="sim.nStaff"></label>
+          <label class="f">指導員・支援員の平均月給<input type="number" step="10000" data-bind="sim.sal"></label>
+          <label class="f">職員の法定福利率（%）<input type="number" step="0.5" data-bind="sim.sb"></label>
+          <label class="f">家賃（円/月）<input type="number" step="10000" data-bind="sim.rent"></label>
+          <label class="f">その他の固定費（円/月）<input type="number" step="10000" data-bind="sim.other"><span class="h">光熱・通信・保険・請求ソフト・車両など</span></label>
+        </div>
+      </details>
+      <details open><summary>開業準備と立ち上がり</summary>
+        <div class="grid g2" style="gap:0 14px;margin-top:8px">
+          <label class="f">内装・設備・備品（円）<input type="number" step="100000" data-bind="sim.fitout"></label>
+          <label class="f">保証金・礼金・法人設立など（円）<input type="number" step="100000" data-bind="sim.deposit"></label>
+          <label class="f">開所前に家賃・人件費が出る月数<input type="number" min="0" data-bind="sim.preMonths"></label>
+          <label class="f">開所月の平均利用者数<input type="number" min="0" step="0.5" data-bind="sim.startUsers"></label>
+          <label class="f">目標人数に届くまでの月数<input type="number" min="1" data-bind="sim.ramp"></label>
+        </div>
+      </details>
+      <div class="row" style="margin-top:10px"><button class="ghost sm" id="sim-reset" type="button">サンプル値に戻す</button></div>
+      <div class="mbar" id="s-mbar"></div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="note">フル稼働時（1日平均 <span id="s-u"></span>名）の月次</div>
+        <div class="big num" id="s-profit">—</div>
+        <div class="note" id="s-margin"></div>
+        <div id="s-gauges" style="margin-top:14px"></div>
+      </div>
+      <div class="scroll" style="margin-top:16px"><table id="s-table"></table></div>
+      <div id="s-checks" style="margin-top:16px"></div>
+      <h3 style="margin-top:22px">18ヶ月の資金繰り</h3>
+      <div class="fig" id="s-fig" style="min-height:280px"><svg id="s-svg" role="img" aria-label="資金繰りのグラフ"></svg></div>
+      <div class="scroll"><table id="s-cash" class="num" style="font-family:inherit"></table></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- SCORE -->
+<section class="view band" id="v-score"><div class="wrap">
+  <h2>スコア計算（基本報酬の区分を決める評価点）</h2>
+  <p class="lede">A型の基本報酬は、前年度の実績を7項目で点数化した「スコア」（最大200点）で決まります。開設1年目は「80点以上105点未満」とみなされます。配点は令和6年度改定の目安です。届出の前に告示の表で確認してください。</p>
+  <div class="grid two" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr)">
+    <div>
+      <div class="card" style="margin-bottom:16px"><h3>① 労働時間（5〜90点）</h3>
+        <label class="f">利用者1人1日あたりの平均労働時間（h）<input type="number" step="0.1" data-bind="score.hours"></label>
+        <div class="note" id="sc-labor"></div></div>
+      <div class="card" style="margin-bottom:16px"><h3>② 生産活動（−20〜60点）</h3>
+        <label class="f">点数<input type="number" min="-20" max="60" data-bind="score.prod"><span class="h">過去3年度それぞれで「生産活動収支 ≥ 利用者賃金総額」だったかで決まる。3年度とも達成なら60点、3年度とも未達なら−20点。中間は達成した年度の組み合わせで決まる。</span></label></div>
+      <div class="card" style="margin-bottom:16px"><h3>③ 多様な働き方（0〜15点）</h3><div class="note">各制度を「規程あり」「規程＋前年度の実績あり」で採点（目安）</div><div id="sc-div"></div></div>
+      <div class="card" style="margin-bottom:16px"><h3>④ 支援力向上（0〜15点）</h3><div class="note">職員の研修や外部との交流など（目安）</div><div id="sc-sup"></div></div>
+      <div class="card" style="margin-bottom:16px"><h3>⑤〜⑦</h3>
+        <label class="f">⑤ 地域連携活動<select data-bind="score.local"><option value="0">実施していない（0点）</option><option value="10">地域の団体等と連携した生産活動を実施し、報告書を公表（10点）</option></select></label>
+        <label class="f">⑥ 経営改善計画<select data-bind="score.plan"><option value="0">対象外、または期限内に提出（0点）</option><option value="-50">提出が必要なのに未提出（−50点）</option></select></label>
+        <label class="f">⑦ 利用者の知識・能力の向上<select data-bind="score.know"><option value="0">取り組みなし（0点）</option><option value="10">取り組みを実施し、内容を公表（10点）</option></select></label>
+      </div>
+    </div>
+    <div>
+      <div class="panel" style="position:sticky;top:12px">
+        <div class="note">合計スコア</div>
+        <div class="big num" id="sc-total">—</div>
+        <div id="sc-band" style="margin:6px 0 12px"></div>
+        <div id="sc-items"></div>
+        <div id="sc-next" style="margin-top:14px"></div>
+        <div class="row" style="margin-top:12px"><button class="sm" id="sc-apply" type="button">このスコアをシミュレーターに使う</button></div>
+      </div>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">基本報酬の早見表（定員20人以下・単位/日）</h3>
+  <div class="scroll"><table id="sc-units"></table></div>
+  <p class="note">令和6年度改定の単位数（令和8年度臨時改定でA型の基本報酬は据え置き）。令和9年度の改定で変わる見込みです。</p>
+</div></section>
+
+<!-- MONEY -->
+<section class="view band" id="v-money"><div class="wrap">
+  <h2>給付・助成金ナビ</h2>
+  <p class="lede">A型の収入は「国保連からの給付費（基本報酬＋加算）」「生産活動の売上」「雇用関係の助成金・調整金」の3本柱です。状況を選ぶと、使える可能性の高い順に並びます。</p>
+  <div class="panel grid g3" style="gap:4px 14px;margin-bottom:18px">
+    <label class="f">いまの段階<select data-bind="q.stage"><option value="pre">開業前</option><option value="run">運営中</option></select></label>
+    <label class="f">法人の種類<select data-bind="q.corp"><option value="kabu">株式会社・合同会社</option><option value="npo">NPO・一般社団</option><option value="sha">社会福祉法人</option></select></label>
+    <label class="f">常用労働者（職員＋利用者）<select data-bind="q.size"><option value="s">100人以下</option><option value="l">100人超</option></select></label>
+    <label class="f">職員を正社員化する予定<select data-bind="q.seishain"><option value="1">ある</option><option value="0">ない</option></select></label>
+    <label class="f">時給の引上げと設備投資の予定<select data-bind="q.minwage"><option value="1">ある</option><option value="0">ない</option></select></label>
+    <label class="f">送迎車が必要<select data-bind="q.car"><option value="1">必要</option><option value="0">不要</option></select></label>
+  </div>
+  <div id="m-list"></div>
+  <h3 style="margin-top:30px">A型で取れる主な加算</h3>
+  <div class="scroll"><table class="stack" id="m-kasan"></table></div>
+  <p class="note">加算はすべて事前の届出（体制届）が必要です。単位数は令和6年度改定ベース。「要確認」は告示・自治体の資料で確認してください。</p>
+</div></section>
+
+<!-- PEOPLE -->
+<section class="view band" id="v-people"><div class="wrap">
+  <h2>利用者・職員</h2>
+  <p class="lede">受給者証の期限と個別支援計画の見直し（6ヶ月ごと）を自動で追いかけます。名前はイニシャルや番号で十分です。データはあなた専用の領域に保存され、他の人からは見えません。</p>
+  <div class="row" style="justify-content:space-between"><h3>利用者</h3><button class="sm" type="button" data-add="users">＋ 利用者を追加</button></div>
+  <div class="scroll"><table class="stack" id="p-users"></table></div>
+  <div class="row" style="justify-content:space-between;margin-top:28px"><h3>職員</h3><button class="sm" type="button" data-add="staff">＋ 職員を追加</button></div>
+  <div class="scroll"><table class="stack" id="p-staff"></table></div>
+  <div id="p-check" style="margin-top:16px"></div>
+</div></section>
+
+<!-- RECORDS -->
+<section class="view band" id="v-records"><div class="wrap">
+  <h2>月次実績</h2>
+  <p class="lede">毎月の実績を1行ずつ入れると、平均労働時間（スコア①）、生産活動収支と賃金の比較（スコア②・指定基準）、給付費の見込みが年度ごとに集計されます。</p>
+  <div class="row" style="justify-content:flex-end"><button class="sm" type="button" data-add="months">＋ 月を追加</button></div>
+  <div class="scroll"><table class="stack" id="rc-table"></table></div>
+  <div id="rc-year" style="margin-top:20px"></div>
+</div></section>
+
+<!-- COMPLY -->
+<section class="view band" id="v-comply"><div class="wrap">
+  <h2>減算チェック</h2>
+  <p class="lede">守れていないと報酬が自動的に減る項目と、運営指導（実地指導）で返還につながりやすい項目です。できているものにチェックしてください。</p>
+  <div class="panel" style="margin-bottom:16px"><div class="note">守れていない項目による減収の目安（フル稼働時・年間）</div><div class="big num" id="c-loss">—</div></div>
+  <div id="c-list"></div>
+</div></section>
+
+<!-- DOCS -->
+<section class="view band" id="v-docs"><div class="wrap">
+  <h2>書類づくり</h2>
+  <p class="lede">アプリの入力から下書きを作ります。AIが使える環境では「AIで仕上げる」で文章を整えられます。提出前に必ず人が確認してください。</p>
+  <div class="grid two" style="grid-template-columns:minmax(0,4fr) minmax(0,8fr)">
+    <div>
+      <label class="f">作る書類<select id="d-kind">
+        <option value="plan">個別支援計画（下書き）</option>
+        <option value="kaizen">経営改善計画（骨子）</option>
+        <option value="score">スコア公表文</option>
+        <option value="biz">事業計画書（融資相談用の骨子）</option>
+        <option value="kitei">運営規程の目次とチェック項目</option>
+      </select></label>
+      <div id="d-fields"></div>
+      <div class="row"><button type="button" id="d-make">下書きを作る</button><button type="button" class="ghost" id="d-ai">AIで仕上げる</button></div>
+    </div>
+    <div>
+      <div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="note" id="d-status"></span><button class="sm ghost" type="button" id="d-copy">コピー</button></div>
+      <div class="out" id="d-out">左で書類を選んで「下書きを作る」を押してください。</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- AI -->
+<section class="view band" id="v-ai"><div class="wrap" style="max-width:860px">
+  <h2>AI相談</h2>
+  <p class="lede">制度・お金・現場の困りごとを何でも聞けます。あなたのシミュレーター・スコア・チェック状況を踏まえて答えます。最終判断は自治体や専門家に確認してください。</p>
+  <div id="ai-off" class="alert info" hidden>この表示ではAI相談を使えません。claude.aiでこのページを開くと使えます。</div>
+  <div class="chat" id="ai-chat" aria-live="polite"></div>
+  <div class="chips" id="ai-chips"></div>
+  <form id="ai-form" class="row" style="align-items:stretch">
+    <textarea id="ai-in" style="flex:1;min-height:64px" placeholder="例：定員20名で黒字にするには、生産活動で毎月いくら稼げばいい？"></textarea>
+    <div style="display:flex;flex-direction:column;gap:6px"><button type="submit" id="ai-send">送信</button><button type="button" class="ghost sm" id="ai-clear">会話を消す</button></div>
+  </form>
+</div></section>
+
+<!-- BASICS -->
+<section class="view band" id="v-basics"><div class="wrap" style="max-width:900px">
+  <h2>制度のきほん</h2>
+  <p class="lede">何もわからない状態から、まず押さえるべきことだけを順に。</p>
+  <div id="b-list"></div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <p>単位数・加算率・配点は令和6年度障害福祉サービス等報酬改定と令和8年6月の臨時改定（処遇改善加算）をもとにした目安です（2026年12月時点）。請求・届出・申請の前に、厚生労働省の告示と指定権者（都道府県・市）の資料で必ず確認してください。助成金は年度ごとに要件・金額が変わります。</p>
+  <div class="row"><button class="sm ghost" type="button" id="exp">データを書き出し（コピー）</button><button class="sm ghost" type="button" id="imp">データを読み込み</button><button class="sm ghost" type="button" id="wipe">全データを初期化</button></div>
+  <div id="io" hidden style="margin-top:10px"><textarea id="io-t" placeholder="書き出したデータを貼り付けて「読み込む」"></textarea><div class="row" style="margin-top:6px"><button class="sm" type="button" id="io-go">読み込む</button><button class="sm ghost" type="button" id="io-x">閉じる</button></div></div>
+  <div id="wipe-c" hidden class="alert" style="margin-top:10px">本当に全データを消しますか？ <button class="sm" type="button" id="wipe-y">消す</button> <button class="sm ghost" type="button" id="wipe-n">やめる</button></div>
+</div></footer>
+
+<script>
+{
+/* ---------- data ---------- */
+const BANDS=['170点以上','150〜169点','130〜149点','105〜129点','80〜104点','60〜79点','60点未満'];
+const BMIN=[170,150,130,105,80,60,-999];
+const UNITS={'7.5':[791,733,701,666,533,419,325],'10':[727,671,641,608,486,382,296]};
+const laborPts=h=>h>=7?90:h>=6?80:h>=5?65:h>=4.5?55:h>=4?40:h>=3?30:h>=2?20:5;
+const DIV=['免許・資格取得の支援制度','利用者を職員として登用する制度','在宅勤務','フレックスタイム','短時間勤務','時間単位・計画的な有給休暇','傷病休暇などの休暇制度','その他の多様な働き方の制度'];
+const SUP=['職員の外部研修の受講','支援の取組の研究発表・公表','見学・実習の受け入れ','他事業所の視察・交流','職員の人事評価制度','ピアサポーターの配置','第三者評価の受審','ISOなどの認証取得'];
+
+const DEF={
+ sim:{cap:20,users:18,days:22,ratio:'7.5',band:'new',price:10,unitOverride:'',sougei:50,meal:40,senmon:'0',absent:12,shogu:10.8,newUsers:1,wage:1100,hours:5,ub:3,prodSales:2700000,prodCost:300000,mgr:350000,nStaff:3,sal:250000,sb:15,rent:220000,other:280000,fitout:3000000,deposit:1200000,preMonths:1,startUsers:6,ramp:8},
+ score:{hours:5,prod:0,div:[1,0,0,0,1,1,0,0],sup:[1,0,0,0,0,0,0,0],local:'0',plan:'0',know:'0'},
+ q:{stage:'pre',corp:'kabu',size:'s',seishain:'1',minwage:'1',car:'1'},
+ road:{},comp:{},users:[],staff:[],months:[],chat:[],at:0
+};
+const ROAD=[
+ {p:'構想と地域調査',t:'開業の6〜12ヶ月前',i:[
+  ['r1','指定権者（都道府県・政令市・中核市）の障害福祉課に事前相談を予約する','A型の新規指定を絞っている自治体もあります。「新規の受付状況」「事前協議の締切」「面積や人員のローカルルール」を最初に聞くのが最短ルートです。'],
+  ['r2','地域のA型事業所の数・定員・平均賃金を調べる','自治体の障害福祉計画とWAM NETの事業所検索で、競合と需要を確認します。'],
+  ['r3','生産活動（仕事）の柱を2つ以上決め、発注元の内諾を取る','A型の黒字の生命線。利用者の賃金は生産活動の利益から払うのが原則で、給付費からは払えません。覚書や発注予定の書面があると融資・指定申請でも強い材料になります。'],
+  ['r4','相談支援事業所・ハローワーク・特別支援学校・医療機関に需要を聞く','利用者の紹介元になります。開所前から関係を作っておきます。']]},
+ {p:'法人と資金',t:'4〜8ヶ月前',i:[
+  ['r5','法人を設立する（株式会社・合同会社・NPO・一般社団など）','個人事業では指定を受けられません。定款の目的に「障害者総合支援法に基づく障害福祉サービス事業」を入れます。A型の運営者には「専ら社会福祉事業を行う者」であることが求められるため、他の事業と兼ねる場合は事前に自治体へ確認します。'],
+  ['r6','収支シミュレーターで必要資金と黒字ラインを出す','給付費の入金はサービス提供月の翌々月です。開業費＋立ち上がりの赤字＋入金待ち2ヶ月分の運転資金を用意します。'],
+  ['r7','日本政策金融公庫・自治体の制度融資に相談する','事業計画書（書類づくりで骨子を作れます）と自己資金が鍵です。']]},
+ {p:'物件と設備',t:'3〜6ヶ月前',i:[
+  ['r8','物件は契約前に自治体・建築指導課・消防へ確認する','用途変更（200㎡超は確認申請）、消防設備、トイレ・バリアフリー。確認が取れてから契約します。'],
+  ['r9','訓練・作業室、相談室、洗面所、便所、多目的室を確保する','作業室の面積基準（1人あたり何㎡か）は自治体ごとに違います。相談室は会話が漏れない造りに。'],
+  ['r10','作業設備・パソコン・什器をそろえる','時給の引上げとセットなら業務改善助成金の対象になる場合があります（給付・助成金ナビ参照）。']]},
+ {p:'人を集める',t:'2〜4ヶ月前',i:[
+  ['r11','サービス管理責任者を確保する（最重要）','実務経験＋基礎研修＋実践研修の要件があります。確保できないと指定されず、開所後に欠けると減算です。'],
+  ['r12','管理者を決める（サビ管との兼務も可）',''],
+  ['r13','職業指導員・生活支援員を採用する（各1人以上、合計で利用者10:1以上）','常勤換算で7.5:1以上にすると基本報酬が上がります。シミュレーターで差額を確認できます。'],
+  ['r14','雇用契約書・就業規則（職員用・利用者用）を整える','利用者とも雇用契約を結び、最低賃金以上を払います。週20時間以上なら雇用保険の対象です。']]},
+ {p:'書類と指定申請',t:'1〜3ヶ月前',i:[
+  ['r15','運営規程・重要事項説明書・利用契約書を作る','書類づくりに運営規程の目次とチェック項目があります。'],
+  ['r16','虐待防止・身体拘束適正化・感染症対策・業務継続計画（BCP）を整える','委員会・指針・研修がそろっていないと減算されます。'],
+  ['r17','指定申請書を提出する','締切は自治体ごと（開所月の前々月末ごろが多い）。指定は原則として毎月1日付です。'],
+  ['r18','現地確認に対応する',''],
+  ['r19','処遇改善加算などの体制届・計画書を出す','加算は届け出ないと1円も入りません。']]},
+ {p:'開所準備',t:'開所月',i:[
+  ['r20','国保連の電子請求を準備する（請求ソフト・電子証明書）',''],
+  ['r21','労働保険・雇用保険・社会保険の手続きをする',''],
+  ['r22','見学会・体験利用を受け入れる','利用には市区町村の支給決定（受給者証）が必要です。相談支援事業所と連携して進めます。']]},
+ {p:'毎月・毎年の運営',t:'開所後',i:[
+  ['r23','毎月10日までに国保連へ請求する','入金は翌月15日ごろ、つまり提供月の翌々月です。'],
+  ['r24','個別支援計画を6ヶ月ごとに見直し、モニタリングする','利用者・職員の画面で期限を自動表示します。'],
+  ['r25','毎月、生産活動収支と利用者賃金を比べる','月次実績の画面で自動チェックします。'],
+  ['r26','毎年度スコアを算出し、届け出て、公表する','未公表は基本報酬が15%減ります。'],
+  ['r27','処遇改善加算の実績報告を出す','']]}
+];
+const KASAN=[
+ ['初期加算','30単位/日','利用開始から30日間','新規の受け入れを増やすほど入る'],
+ ['欠席時対応加算','94単位/回','急な欠席に電話等で相談援助し記録','1人月4回まで。記録が必須'],
+ ['送迎加算Ⅰ','21単位/片道','1回平均10人以上・週3回以上の送迎','Ⅱは10単位/片道（要件が緩い）'],
+ ['食事提供体制加算','30単位/日','低所得の利用者に食事を提供','栄養面の要件あり（令和6年度〜）'],
+ ['福祉専門職員配置等加算','Ⅰ15／Ⅱ10／Ⅲ6単位/日','社会福祉士・介護福祉士・精神保健福祉士・公認心理師の割合など','有資格者を採用すると毎日入る'],
+ ['福祉・介護職員等処遇改善加算','Ⅰイ10.8%／Ⅰロ11.2%（R8.6〜）','キャリアパス・賃金改善・職場環境の要件','加算額以上を職員の賃金改善に使う。Ⅱ以下の率は要確認'],
+ ['就労移行支援体制加算','要確認（スコア区分×就職者数）','利用者が一般就労し6ヶ月以上定着','令和8年度から対象人数の上限（定員まで）など見直し'],
+ ['利用者負担上限額管理加算','150単位/月','他事業所との上限額管理を行う',''],
+ ['賃金向上達成指導員配置加算','要確認','賃金向上計画を作り、指導員を加配',''],
+ ['訪問支援特別加算','要確認','連続して欠席した利用者の居宅を訪問',''],
+ ['重度者支援体制加算','要確認','障害基礎年金1級の利用者が一定割合以上',''],
+ ['障害者ピアサポート実施加算','要確認','研修を受けたピアサポーターを配置','']
+];
+const COMP=[
+ ['kobetsu','全員の個別支援計画を作成し、6ヶ月ごとに見直している','個別支援計画未作成減算 −30%（3ヶ月以上続くと−50%）',0.30,'base'],
+ ['sabikan','サービス管理責任者が配置されている','サビ管欠如減算 −30%（5ヶ月以上で−50%）',0.30,'base'],
+ ['jinin','職業指導員・生活支援員が基準どおり配置されている','人員欠如減算 −30%（3ヶ月以上で−50%）',0.30,'base'],
+ ['teiin','定員を超えて受け入れていない','定員超過減算 −30%（1日150%・3ヶ月平均125%超などが目安）',0.30,'base'],
+ ['koukai','スコアを毎年度公表している（Webなど）','スコア未公表減算 −15%',0.15,'base'],
+ ['johou','障害福祉サービス等情報公表に報告している','情報公表未報告減算 −5%',0.05,'base'],
+ ['gyaku','虐待防止（委員会・指針・研修・担当者）を整えている','虐待防止措置未実施減算 −1%',0.01,'base'],
+ ['kousoku','身体拘束等の適正化（委員会・指針・研修）を整えている','身体拘束廃止未実施減算 −1%',0.01,'base'],
+ ['bcp','業務継続計画（感染症・災害）を策定している','業務継続計画未策定減算 −1%',0.01,'base'],
+ ['wage','生産活動収支が利用者の賃金総額以上になっている','未達だと経営改善計画の提出が必要。スコア②も下がる',0,''],
+ ['minw','全利用者と雇用契約を結び、最低賃金以上を払っている','労働基準法・最低賃金法違反。指定取消の理由にもなる',0,''],
+ ['hoken','雇用保険・社会保険を適用している','週20時間以上は雇用保険の対象',0,''],
+ ['jisseki','サービス提供実績記録票に利用者の確認をもらっている','記録がない日の報酬は返還対象',0,''],
+ ['kujo','苦情解決の担当者・第三者委員を決めている','運営基準違反（指導対象）',0,''],
+ ['shogu','処遇改善加算の計画書・実績報告を出している','未提出・未配分は加算の返還',0,'']
+];
+const FUNDS=[
+ {c:'給付',n:'訓練等給付費（基本報酬）',a:'スコア区分×配置で1人1日 296〜791単位',w:'国保連（毎月請求）',d:'A型の収入の土台。利用者が1日通うごとに入ります。利用者負担（原則1割、多くの人は0円）と合わせて報酬になります。',f:()=>'high'},
+ {c:'給付',n:'各種加算',a:'下の表を参照',w:'指定権者へ体制届',d:'届け出た加算だけが入ります。送迎・食事・初期加算・欠席時対応・専門職配置は取りこぼしが多い項目です。',f:()=>'high'},
+ {c:'給付',n:'福祉・介護職員等処遇改善加算',a:'報酬総額の10.8〜11.2%（Ⅰ）',w:'指定権者へ計画書',d:'職員の給料を上げる原資。事業所の利益にはなりませんが、採用力が上がりサビ管・支援員を確保しやすくなります。',f:()=>'high'},
+ {c:'雇用',n:'障害者雇用納付金制度の報奨金',a:'超過1人あたり月2.1万円（多い部分は1.6万円）が目安',w:'JEED（高齢・障害・求職者雇用支援機構）',d:'常用労働者100人以下で、障害者を一定数を超えて雇用している事業主に支給。雇用契約を結ぶA型利用者も数に入ります。年1回申請。',f:q=>q.size==='s'?(q.stage==='run'?'high':'mid'):'low'},
+ {c:'雇用',n:'障害者雇用調整金',a:'超過1人あたり月2.9万円（多い部分は2.3万円）が目安',w:'JEED',d:'常用労働者100人超で、法定雇用率を超えて障害者を雇用している事業主に支給。',f:q=>q.size==='l'?'high':'low'},
+ {c:'雇用',n:'特定求職者雇用開発助成金',a:'対象者・企業規模で変動',w:'ハローワーク',d:'障害者等を雇い入れた事業主への助成。A型事業所が利用者を雇う場合は対象外や制限がある取扱いが続いています。職員として障害のある人を雇う場合を含め、必ず事前にハローワークで確認を。',f:()=>'low'},
+ {c:'雇用',n:'業務改善助成金',a:'設備投資費用の一部（上限は引上げ額と人数で変動）',w:'都道府県労働局',d:'事業場内の最低賃金を引き上げ、生産性を上げる設備投資（作業機器・ソフト等）をした中小事業者を助成。最低賃金で雇うA型と相性が良い制度です。引上げ前に申請が必要。',f:q=>q.minwage==='1'?'high':'mid'},
+ {c:'雇用',n:'キャリアアップ助成金（正社員化）',a:'1人あたり数十万円（年度で変動）',w:'都道府県労働局・ハローワーク',d:'有期雇用の職員を正社員に転換したときの助成。事前にキャリアアップ計画の提出が必要。',f:q=>q.seishain==='1'?'high':'low'},
+ {c:'雇用',n:'人材開発支援助成金',a:'研修経費・賃金の一部',w:'都道府県労働局',d:'職員の研修（サビ管研修以外の職業訓練等）の費用を助成。事前に計画届が必要。',f:q=>q.stage==='run'?'mid':'low'},
+ {c:'雇用',n:'障害者作業施設設置等助成金・障害者介助等助成金',a:'費用の一部',w:'JEED',d:'障害者が働きやすい作業施設の整備や、介助者・手話通訳等の配置を助成。A型事業所の利用者が対象になるかは要件確認が必要です。',f:()=>'mid'},
+ {c:'販路',n:'障害者優先調達推進法による官公需',a:'自治体ごとに年間の調達目標あり',w:'自治体の担当課・都道府県の共同受注窓口',d:'国・自治体は障害者就労施設から優先的に物品・役務を買う努力義務があります。清掃・印刷・データ入力・封入などを共同受注窓口に登録すると、生産活動の売上につながります。',f:()=>'high'},
+ {c:'融資',n:'日本政策金融公庫の創業融資',a:'事業計画と自己資金に応じて',w:'日本政策金融公庫（国民生活事業）',d:'開業資金・運転資金の定番。入金が翌々月になる分の運転資金も含めて相談します。',f:q=>q.stage==='pre'?'high':'mid'},
+ {c:'融資',n:'自治体の制度融資（信用保証協会付き）',a:'自治体により利子補給・保証料補助あり',w:'市区町村・都道府県の商工担当、金融機関',d:'公庫と組み合わせて資金を厚くできます。',f:q=>q.stage==='pre'?'mid':'low'},
+ {c:'融資',n:'福祉医療機構（WAM）の福祉貸付',a:'法人種別・事業で異なる',w:'独立行政法人福祉医療機構',d:'社会福祉法人・NPO等の福祉施設向け融資。株式会社は対象が限られます。',f:q=>q.corp==='kabu'?'low':'mid'},
+ {c:'補助',n:'自治体独自の開設補助・家賃補助',a:'自治体による',w:'市区町村の障害福祉課',d:'障害福祉計画で不足するサービスに開設補助を出す自治体があります。事前相談のときに必ず聞きましょう。',f:q=>q.stage==='pre'?'high':'low'},
+ {c:'補助',n:'福祉車両の助成（民間財団・共同募金など）',a:'車両費の大部分を助成する例も',w:'各財団・都道府県共同募金会',d:'多くはNPO・社会福祉法人などの非営利法人が対象です。',f:q=>q.car==='1'&&q.corp!=='kabu'?'high':(q.car==='1'?'low':'low')},
+ {c:'税',n:'消費税の扱い',a:'—',w:'税理士・税務署',d:'障害福祉サービスの給付費は非課税売上、生産活動の売上は課税売上です。インボイス登録の要否は取引先に合わせて判断します。',f:()=>'mid'}
+];
+const BASICS=[
+ ['A型ってなに？','障害のある人と雇用契約を結び、最低賃金以上を払いながら、働く場と支援を提供する福祉サービスです（就労継続支援A型）。B型は雇用契約なし・工賃、就労移行支援は一般企業への就職準備（原則2年）。A型の利用者は「従業員」でもあり「サービスの利用者」でもあります。'],
+ ['お金はどこから入る？','①訓練等給付費：利用者が1日通うごとに「基本報酬＋加算」が国保連から入ります。財源は国・都道府県・市町村の公費と利用者負担（原則1割、所得により月0円〜。多くの利用者は0円）。②生産活動の売上：事業所が受けた仕事の売上。③雇用の助成金・報奨金。'],
+ ['いちばん大事なルール','利用者の賃金は「生産活動の売上−経費」から払うのが原則で、給付費を賃金に回すことは認められていません。生産活動収支が賃金総額を下回ると経営改善計画の提出が必要になり、スコアも下がります。A型の黒字化は「稼げる仕事を持っているか」でほぼ決まります。'],
+ ['基本報酬はスコアで決まる','前年度の実績を7項目（労働時間・生産活動・多様な働き方・支援力向上・地域連携・経営改善計画・知識能力向上）で点数化し、合計点で1日の単位数が決まります。開設1年目は80〜104点とみなされます。労働時間を長くし、生産活動を黒字にするのが王道です。'],
+ ['単位と円','報酬は「単位」で決まり、1単位＝10円が基本。都市部ほど地域区分で単価が上がります（〜11円台）。例：791単位×10円＝7,910円が利用者1人1日分の基本報酬。'],
+ ['入金は2ヶ月後','月末で締め、翌月10日までに国保連へ請求し、翌月15日ごろ入金。つまり4月の売上は6月に入ります。開業直後は2ヶ月分の人件費・家賃を手持ちで払う必要があります。'],
+ ['利用者はどう来る？','本人が市区町村で支給決定を受け、受給者証をもらってから契約します。相談支援事業所がサービス等利用計画を作ります。紹介元は相談支援事業所・ハローワーク・特別支援学校・病院・就労移行支援など。'],
+ ['人員の最低ライン','管理者1人（兼務可）、サービス管理責任者（利用者60人以下で1人）、職業指導員と生活支援員（各1人以上、合計で利用者10人に1人以上・常勤換算）。合計を7.5人に1人以上にすると基本報酬が上がります。'],
+ ['定員と設備','定員は10人以上。訓練・作業室、相談室、洗面所、便所、多目的室が必要です。面積の基準は自治体ごとに違うので、物件契約の前に必ず確認します。'],
+ ['報酬改定','報酬は原則3年ごとに改定されます。現行は令和6年度改定（令和8年6月に処遇改善加算の臨時改定）。次は令和9年度の予定で、スコアの配点や単位数が変わる可能性があります。']
+];
+
+/* ---------- state & storage ---------- */
+const KEY='agata-navi-v1';
+const clone=o=>JSON.parse(JSON.stringify(o));
+function merge(d,s){if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={...d};if(s&&typeof s==='object')for(const k in s)o[k]=k in d?merge(d[k],s[k]):s[k];return o}return s===undefined?d:s}
+let S=clone(DEF);
+try{const t=localStorage.getItem(KEY);if(t)S=merge(clone(DEF),JSON.parse(t))}catch(e){}
+let db=null,uid=null,saveT=null,writing=false,again=false;
+const syncEl=document.getElementById('sync');
+function save(){S.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(flush,1200)}
+async function flush(){if(!db||!uid)return;if(writing){again=true;return}writing=true;syncEl.textContent='保存中…';
+ try{await db.doc('data/users/'+uid+'/app').set({json:JSON.stringify(S),at:S.at});syncEl.textContent='クラウドに保存済み（あなた専用）'}
+ catch(e){syncEl.textContent=e&&e.code==='quota_exceeded'?'保存容量の上限です':'この端末にのみ保存'}
+ writing=false;if(again){again=false;flush()}}
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=v=>{const n=Number(v);return isFinite(n)?n:0};
+const man=n=>{const v=n/10000;return(v<0?'−':'')+Math.abs(v).toLocaleString('ja-JP',{maximumFractionDigits:Math.abs(v)>=100?0:1})+'万円'};
+const yen=n=>(n<0?'−':'')+Math.round(Math.abs(n)).toLocaleString('ja-JP')+'円';
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+function setP(o,p,v){const ks=p.split('.');let a=o;for(let i=0;i<ks.length-1;i++)a=a[ks[i]];a[ks.at(-1)]=v}
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const pd=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return y?new Date(y,(m||1)-1,d||1):null};
+const fmtD=d=>d?`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`:'—';
+const addM=(d,m)=>{const x=new Date(d);x.setMonth(x.getMonth()+m);return x};
+const days=(a,b)=>Math.round((a-b)/864e5);
+
+/* ---------- core calc ---------- */
+function scoreTotal(){const s=S.score;const div=Math.min(15,s.div.reduce((a,b)=>a+N(b),0)),sup=Math.min(15,s.sup.reduce((a,b)=>a+N(b),0));
+ const parts=[['労働時間',laborPts(N(s.hours))],['生産活動',Math.max(-20,Math.min(60,N(s.prod)))],['多様な働き方',div],['支援力向上',sup],['地域連携活動',N(s.local)],['経営改善計画',N(s.plan)],['知識・能力向上',N(s.know)]];
+ return{parts,total:parts.reduce((a,p)=>a+p[1],0)}}
+const bandOf=t=>BMIN.findIndex(m=>t>=m);
+function bandIdx(){const b=S.sim.band;if(b==='new')return 4;if(b==='score')return bandOf(scoreTotal().total);return N(b)}
+function unitDay(){return S.sim.unitOverride!==''&&N(S.sim.unitOverride)>0?N(S.sim.unitOverride):UNITS[S.sim.ratio][bandIdx()]}
+function month(u,newU){const s=S.sim,full=N(s.users)||1,ud=u*N(s.days),price=N(s.price),base=unitDay();
+ const uBase=ud*base,uSou=ud*N(s.sougei)/100*2*21,uMeal=ud*N(s.meal)/100*30,uSen=ud*N(s.senmon),uAbs=Math.min(N(s.absent),u*4)*94,uInit=Math.max(0,newU)*Math.min(30,N(s.days))*30;
+ const units=uBase+uSou+uMeal+uSen+uAbs+uInit,kyufu=units*price,shogu=kyufu*N(s.shogu)/100;
+ const k=u/full,prodS=N(s.prodSales)*k,prodC=N(s.prodCost)*k,wageRaw=ud*N(s.hours)*N(s.wage),wages=wageRaw*(1+N(s.ub)/100);
+ const staff=(N(s.mgr)+N(s.nStaff)*N(s.sal))*(1+N(s.sb)/100);
+ const fixed=N(s.rent)+N(s.other);
+ const profit=kyufu+shogu+prodS-prodC-wages-staff-shogu-fixed;
+ return{u,ud,units,uBase,uSou,uMeal,uSen,uAbs,uInit,kyufu,shogu,prodS,prodC,wageRaw,wages,staff,fixed,profit,prodNet:prodS-prodC}}
+function fullMonth(){return month(N(S.sim.users),N(S.sim.newUsers))}
+function breakeven(){for(let u=0;u<=Math.max(N(S.sim.cap)*1.25,1);u+=0.5){if(month(u,N(S.sim.newUsers)).profit>=0)return u}return null}
+function cashflow(){const s=S.sim,M=18,full=N(s.users),st=Math.min(N(s.startUsers),full),R=Math.max(1,N(s.ramp));
+ const pre=-(N(s.fitout)+N(s.deposit))-N(s.preMonths)*((N(s.mgr)+N(s.nStaff)*N(s.sal))*(1+N(s.sb)/100)+N(s.rent)+N(s.other));
+ const rows=[];let prev=0;for(let m=1;m<=M;m++){const u=R<=1?full:st+(full-st)*Math.min(1,(m-1)/(R-1));const nu=m===1?u:Math.max(u-prev,N(s.newUsers)*(m>R?1:0));rows.push(month(u,nu));prev=u}
+ const cash=[];let cum=pre;const low=[];
+ for(let m=0;m<M;m++){const r=rows[m];const inK=m>=2?rows[m-2].kyufu+rows[m-2].shogu:0;const inP=m>=1?rows[m-1].prodS:0;
+  const out=r.prodC+r.wages+r.staff+r.shogu+r.fixed;cum+=inK+inP-out;cash.push(cum)}
+ const minC=Math.min(pre,...cash);const firstBlack=rows.findIndex(r=>r.profit>=0);
+ return{pre,rows,cash,need:-Math.min(0,minC),firstBlack}}
+
+/* ---------- chart ---------- */
+function drawCash(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const cf=cashflow();const n=cf.rows.length;
+ const narrow=W<520,padL=narrow?8:78,padR=8,padT=14,padB=26;const pts=[cf.pre,...cf.cash],ps=cf.rows.map(r=>r.profit);
+ let mx=Math.max(0,...pts,...ps),mn=Math.min(0,...pts,...ps);if(mx===mn)mx=mn+1;const span=mx-mn;mx+=span*.06;mn-=span*.06;
+ const y=v=>padT+(mx-v)/(mx-mn)*(H-padT-padB);const cw=(W-padL-padR)/(n+1);const x=i=>padL+cw*(i+.5);
+ let g=`<line x1="${padL}" x2="${W-padR}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".35"/>`;
+ if(!narrow){for(const v of[mx*.9,mn*.9]){if(Math.abs(v)<span*.12)continue;g+=`<text x="${padL-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${esc(man(Math.round(v/1e5)*1e5))}</text><line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".08"/>`}}
+ ps.forEach((p,i)=>{const bw=Math.max(2,cw*.55),y0=y(0),y1=y(p);g+=`<rect x="${x(i+1)-bw/2}" y="${Math.min(y0,y1)}" width="${bw}" height="${Math.max(1,Math.abs(y1-y0))}" fill="${p<0?'var(--red)':'var(--sl)'}"/>`});
+ const line=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+ g+=`<path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ const mi=pts.indexOf(Math.min(...pts));g+=`<circle cx="${x(mi)}" cy="${y(pts[mi])}" r="4.5" fill="var(--red)"/>`;
+ const lx=Math.min(Math.max(x(mi),padL+70),W-padR-70);g+=`<text x="${lx}" y="${Math.min(H-padB-6,y(pts[mi])+20)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--red)">最も減る時 ${esc(man(pts[mi]))}</text>`;
+ for(let i=0;i<=n;i+=narrow?6:3){g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${i===0?'準備':i+'ヶ月目'}</text>`}
+ svg.innerHTML=g}
+const chartObs=new ResizeObserver(es=>{for(const e of es)drawCash(e.target.querySelector('svg'))});
+chartObs.observe($('#h-fig'));chartObs.observe($('#s-fig'));
+
+/* ---------- renderers ---------- */
+function renderHome(){const f=fullMonth(),cf=cashflow(),be=breakeven(),bi=bandIdx(),sc=scoreTotal();
+ $('#h-cap').textContent=`定員${N(S.sim.cap)}名・1日平均${N(S.sim.users)}名利用・フル稼働時の月次見込み`;
+ const p=$('#h-profit');p.textContent=man(f.profit);p.className='big num '+(f.profit<0?'neg':'');
+ $('#h-title').textContent=f.profit>=0?'毎月の営業利益は黒字の見込み':'このままでは毎月赤字の見込み';
+ $('#h-sum').textContent=`給付費 ${man(f.kyufu)}＋生産活動 ${man(f.prodS)} の収入から、職員 ${man(f.staff)}・利用者賃金 ${man(f.wages)}・家賃などを払った残りです。年間では ${man(f.profit*12)}。`+(cf.firstBlack>=0?`開所${cf.firstBlack+1}ヶ月目から月次黒字。`:'');
+ $('#h-need').textContent=man(cf.need);$('#h-be').textContent=be==null?'届かない':be+'名';
+ const pr=f.prodNet-f.wageRaw;const pe=$('#h-prod');pe.textContent=man(pr);pe.className='v num '+(pr<0?'neg':'pos');
+ $('#h-band').textContent=BANDS[bi];$('#h-band-s').textContent=`${UNITS[S.sim.ratio][bi]}単位/日（${S.sim.ratio}:1）`+(S.sim.band==='new'?'・新規みなし':'');
+ const al=alerts();$('#h-alerts').innerHTML=al.length?al.slice(0,7).map(a=>`<div class="alert ${a[0]}">${esc(a[1])}</div>`).join(''):'<div class="alert info">大きな問題は見つかっていません。</div>';
+ const all=ROAD.flatMap(p=>p.i.map(i=>[p.p,...i]));const todo=all.filter(i=>!S.road[i[1]]);
+ $('#h-next').innerHTML=todo.slice(0,3).map(i=>`<label class="chk"><input type="checkbox" data-bind="road.${i[1]}"><div><b>${esc(i[2])}</b><small>${esc(i[0])}${i[3]?'｜'+esc(i[3]):''}</small></div></label>`).join('')||'<p>ロードマップはすべて完了しています。</p>';
+ const done=all.length-todo.length;$('#h-road').textContent=`開業ロードマップ ${done}/${all.length} 完了`;$('#h-roadbar').style.width=(done/all.length*100)+'%';
+ drawCash($('#h-svg'))}
+function alerts(){const a=[],f=fullMonth(),t=today();
+ if(f.prodNet<f.wageRaw)a.push(['',`生産活動の利益（${man(f.prodNet)}）が利用者賃金（${man(f.wageRaw)}）を下回っています。A型の基準違反になり、経営改善計画とスコア減点の対象です。売上を${man(f.wageRaw-f.prodNet)}/月増やすか、経費を減らしましょう。`]);
+ if(f.profit<0)a.push(['',`フル稼働でも月${man(-f.profit)}の赤字です。利用者数・配置・加算・生産活動を見直しましょう。`]);
+ const need=N(S.sim.users)/(S.sim.ratio==='7.5'?7.5:10);if(N(S.sim.nStaff)<need)a.push(['',`指導員・支援員が常勤換算${N(S.sim.nStaff)}人で、${S.sim.ratio}:1に必要な${need.toFixed(1)}人に足りません。`]);
+ if(N(S.sim.users)>N(S.sim.cap))a.push(['','平均利用者数が定員を超えています（定員超過減算に注意）。']);
+ for(const u of S.users){const nm=u.name||'（名前なし）';const ex=pd(u.cert);if(ex){const d=days(ex,t);if(d<0)a.push(['',`${nm}さんの受給者証の期限が切れています（${fmtD(ex)}）。`]);else if(d<=60)a.push(['',`${nm}さんの受給者証の期限まで${d}日（${fmtD(ex)}）。更新手続きの案内を。`])}
+  const pl=pd(u.plan);if(!pl)a.push(['',`${nm}さんの個別支援計画の作成日が未入力です。`]);else{const nx=addM(pl,6),d=days(nx,t);if(d<0)a.push(['',`${nm}さんの個別支援計画の見直し期限を${-d}日過ぎています。`]);else if(d<=30)a.push(['info',`${nm}さんの個別支援計画の見直しまで${d}日（${fmtD(nx)}）。`])}}
+ const lm=S.months.filter(m=>m.ym).sort((x,y)=>x.ym<y.ym?1:-1)[0];if(lm&&N(lm.ps)-N(lm.pc)<N(lm.wg))a.push(['',`${lm.ym}の生産活動収支が賃金総額を下回りました。`]);
+ const crit=COMP.filter(c=>c[4]==='base'&&!S.comp[c[0]]&&S.q.stage==='run');for(const c of crit.slice(0,3))a.push(['',`減算リスク：${c[1]}（${c[2]}）`]);
+ if(S.q.stage==='pre'&&!S.road.r3)a.push(['info','まだ生産活動（仕事）が決まっていません。A型の黒字はここで決まります。']);
+ return a}
+function bindVals(root){root.querySelectorAll('[data-bind]').forEach(el=>{const v=getP(S,el.dataset.bind);if(el.type==='checkbox')el.checked=!!v;else el.value=v??''})}
+function renderRoad(){const all=ROAD.flatMap(p=>p.i),done=all.filter(i=>S.road[i[0]]).length;$('#r-prog').textContent=`${done}/${all.length} 完了`;
+ $('#r-list').innerHTML=ROAD.map((p,pi)=>`<div class="phase"><h3>${pi+1}. ${esc(p.p)}<small>${esc(p.t)}</small></h3>${p.i.map(i=>`<label class="chk ${S.road[i[0]]?'done':''}"><input type="checkbox" data-bind="road.${i[0]}"><div><b>${esc(i[1])}</b>${i[2]?`<small>${esc(i[2])}</small>`:''}</div></label>`).join('')}</div>`).join('');bindVals($('#r-list'))}
+function renderBandSelect(){const sel=$('#sim-band');const sc=scoreTotal();sel.innerHTML=`<option value="new">新規開設1年目（80〜104点とみなす）</option><option value="score">スコア計算の結果を使う（${sc.total}点）</option>`+BANDS.map((b,i)=>`<option value="${i}">${b}</option>`).join('');sel.value=S.sim.band}
+function renderSimOut(){const f=fullMonth(),cf=cashflow(),be=breakeven();$('#s-u').textContent=N(S.sim.users);$('#s-mbar').innerHTML=`<span>月の営業利益</span><b class="num">${esc(man(f.profit))}</b><span>必要資金 ${esc(man(cf.need))}</span>`;
+ const p=$('#s-profit');p.textContent=man(f.profit);p.className='big num '+(f.profit<0?'neg':'');
+ const rev=f.kyufu+f.shogu+f.prodS;$('#s-margin').textContent=`営業利益（月）。収入合計 ${man(rev)}、利益率 ${rev?Math.round(f.profit/rev*100):0}%。黒字ラインは1日平均${be==null?'—':be}名。`;
+ const gs=[['基本報酬',f.uBase*N(S.sim.price)],['加算',(f.units-f.uBase)*N(S.sim.price)],['生産活動の利益',f.prodNet],['利用者賃金',-f.wages],['職員人件費',-f.staff],['家賃・固定費',-f.fixed]];const gm=Math.max(...gs.map(g=>Math.abs(g[1])),1);
+ $('#s-gauges').innerHTML=gs.map(g=>`<div class="gauge"><span>${g[0]}</span><div class="bar ${g[1]>=0?'ok':''}"><i style="width:${Math.abs(g[1])/gm*100}%"></i></div><span class="num ${g[1]<0?'neg':''}">${man(g[1])}</span></div>`).join('');
+ const P=N(S.sim.price);const rows=[['基本報酬',`${unitDay()}単位×延べ${Math.round(f.ud)}人日`,f.uBase*P],['送迎加算',`片道21単位`,f.uSou*P],['食事提供体制加算','30単位/日',f.uMeal*P],['福祉専門職員配置等加算',`${S.sim.senmon}単位/日`,f.uSen*P],['欠席時対応加算','94単位/回',f.uAbs*P],['初期加算','30単位×30日',f.uInit*P],['処遇改善加算（職員へ全額）',`${N(S.sim.shogu)}%`,f.shogu],['生産活動の売上','',f.prodS],['生産活動の経費','',-f.prodC],['利用者賃金（法定福利込）',`${N(S.sim.wage)}円×${N(S.sim.hours)}h`,-f.wages],['職員人件費（法定福利込）','',-f.staff],['処遇改善分の賃金上乗せ','',-f.shogu],['家賃・その他固定費','',-f.fixed]];
+ $('#s-table').innerHTML='<thead><tr><th>項目</th><th>計算</th><th class="r">月額</th></tr></thead><tbody>'+rows.filter(r=>r[2]!==0).map(r=>`<tr><td>${r[0]}</td><td class="note">${esc(r[1])}</td><td class="r num ${r[2]<0?'neg':''}">${yen(r[2])}</td></tr>`).join('')+`<tr><td><b>営業利益</b></td><td></td><td class="r num ${f.profit<0?'neg':''}"><b>${yen(f.profit)}</b></td></tr></tbody>`;
+ const ck=[];const need=N(S.sim.users)/(S.sim.ratio==='7.5'?7.5:10);
+ ck.push([f.prodNet>=f.wageRaw,`生産活動の利益 ${man(f.prodNet)} ${f.prodNet>=f.wageRaw?'≥':'<'} 利用者賃金 ${man(f.wageRaw)}（A型の必須ルール）`]);
+ ck.push([N(S.sim.nStaff)>=need,`指導員・支援員 常勤換算${N(S.sim.nStaff)}人（${S.sim.ratio}:1には${need.toFixed(1)}人以上）`]);
+ const alt=S.sim.ratio==='7.5'?'10':'7.5',bi=bandIdx(),diff=(UNITS['7.5'][bi]-UNITS['10'][bi])*f.ud*N(S.sim.price);
+ ck.push([true,`7.5:1と10:1の基本報酬の差は月${man(diff)}。7.5:1に必要な追加人員${(N(S.sim.users)/7.5-N(S.sim.users)/10).toFixed(1)}人分の人件費（約${man((N(S.sim.users)/7.5-N(S.sim.users)/10)*N(S.sim.sal)*(1+N(S.sim.sb)/100))}）と比べて判断`]);
+ if(bi>0){const up=(UNITS[S.sim.ratio][bi-1]-UNITS[S.sim.ratio][bi])*f.ud*N(S.sim.price);ck.push([true,`スコアが1区分上がる（${BANDS[bi-1]}）と月${man(up)}、年${man(up*12)}の増収`])}
+ $('#s-checks').innerHTML=ck.map(c=>`<div class="alert ${c[0]?'info':''}">${esc(c[1])}</div>`).join('');
+ $('#s-cash').innerHTML='<thead><tr><th>月</th><th class="r">平均利用</th><th class="r">月次損益</th><th class="r">手元資金</th></tr></thead><tbody>'+`<tr><td>準備</td><td></td><td class="r neg">${man(cf.pre)}</td><td class="r neg">${man(cf.pre)}</td></tr>`+cf.rows.map((r,i)=>`<tr><td>${i+1}月目</td><td class="r">${r.u.toFixed(1)}名</td><td class="r ${r.profit<0?'neg':''}">${man(r.profit)}</td><td class="r ${cf.cash[i]<0?'neg':''}">${man(cf.cash[i])}</td></tr>`).join('')+'</tbody>';
+ drawCash($('#s-svg'))}
+function renderScore(){const tri=(arr,key)=>arr.map((n,i)=>`<label class="f" style="display:grid;grid-template-columns:minmax(0,1fr) 11em;gap:10px;align-items:center;margin:0;padding:6px 0;border-bottom:1px solid var(--ln)"><span style="color:var(--ink)">${n}</span><select data-bind="score.${key}.${i}" data-num="1" style="margin:0"><option value="0">なし</option><option value="1">規程あり</option><option value="2">規程＋実績あり</option></select></label>`).join('');
+ $('#sc-div').innerHTML=tri(DIV,'div');$('#sc-sup').innerHTML=tri(SUP,'sup');bindVals($('#v-score'));
+ $('#sc-units').innerHTML='<thead><tr><th>評価点</th><th class="r">7.5:1</th><th class="r">10:1</th></tr></thead><tbody>'+BANDS.map((b,i)=>`<tr><td>${b}${i===4?'（新規1年目）':''}</td><td class="r num">${UNITS['7.5'][i]}</td><td class="r num">${UNITS['10'][i]}</td></tr>`).join('')+'</tbody>';renderScoreOut()}
+function renderScoreOut(){const sc=scoreTotal(),bi=bandOf(sc.total);$('#sc-total').textContent=sc.total+'点';
+ $('#sc-labor').textContent=`→ ${laborPts(N(S.score.hours))}点。1日の労働時間を延ばすのがいちばん効く項目です（7時間以上で90点）。`;
+ $('#sc-band').innerHTML=`<span class="tag">${BANDS[bi]}</span> ${UNITS[S.sim.ratio][bi]}単位/日（${S.sim.ratio}:1）`;
+ $('#sc-items').innerHTML=sc.parts.map(p=>`<div class="gauge" style="grid-template-columns:8em minmax(0,1fr) 3em"><span>${p[0]}</span><div class="bar ok"><i style="width:${Math.max(0,p[1])/90*100}%"></i></div><span class="num ${p[1]<0?'neg':''}">${p[1]}</span></div>`).join('');
+ const f=fullMonth();let nx='';if(bi>0){const gap=BMIN[bi-1]-sc.total,up=(UNITS[S.sim.ratio][bi-1]-UNITS[S.sim.ratio][bi])*f.ud*N(S.sim.price)*12;nx=`あと<b>${gap}点</b>で「${BANDS[bi-1]}」。年間<b>${man(up)}</b>の増収（現在の利用者数で計算）。`;
+  const tips=[];if(laborPts(N(S.score.hours))<90)tips.push('労働時間を延ばす');if(N(S.score.prod)<60)tips.push('生産活動を毎年度黒字に');if(N(S.score.local)<10)tips.push('地域連携活動を1件実施して公表');if(N(S.score.know)<10)tips.push('知識・能力向上の取組を公表');nx+=tips.length?'<br>近道：'+tips.join('／'):''}else nx='最上位の区分です。';
+ $('#sc-next').innerHTML=nx;if($('#sim-band'))renderBandSelect()}
+function renderMoney(){const q=S.q,ord={high:0,mid:1,low:2},lab={high:'使える可能性 高',mid:'条件次第',low:'当てはまりにくい'};
+ const L=FUNDS.map(x=>({...x,fit:x.f(q)})).sort((a,b)=>ord[a.fit]-ord[b.fit]);
+ $('#m-list').innerHTML=L.map(x=>`<div class="fund"><div><h3><span class="tag">${x.c}</span>${esc(x.n)}</h3><p>${esc(x.d)}</p><div class="meta">金額の目安：${esc(x.a)}｜窓口：${esc(x.w)}</div></div><div class="fit ${x.fit}">${lab[x.fit]}</div></div>`).join('');
+ $('#m-kasan').innerHTML='<thead><tr><th>加算</th><th>単位</th><th>主な要件</th><th>ひとこと</th></tr></thead><tbody>'+KASAN.map(k=>`<tr>${k.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody>'}
+const UF=[['name','呼び名','text'],['cert','受給者証の期限','date'],['plan','個別支援計画の作成日','date'],['hours','週の勤務時間','number'],['wage','時給','number'],['memo','メモ','text']];
+const SF=[['name','名前','text'],['role','職種','role'],['fte','常勤換算','number'],['qual','資格','text']];
+const ROLES=['管理者','サービス管理責任者','管理者兼サビ管','職業指導員','生活支援員','その他'];
+function renderPeople(){const t=today();
+ $('#p-users').innerHTML=S.users.length?'<thead><tr>'+UF.map(f=>`<th>${f[1]}</th>`).join('')+'<th>次の見直し</th><th></th></tr></thead><tbody>'+S.users.map((u,i)=>'<tr>'+UF.map(f=>`<td><input type="${f[2]}" data-list="users" data-i="${i}" data-f="${f[0]}" value="${esc(u[f[0]]??'')}" aria-label="${f[1]}"></td>`).join('')+`<td>${(()=>{const p=pd(u.plan);if(!p)return'<span class="neg">未作成</span>';const nx=addM(p,6),d=days(nx,t);return`<span class="${d<30?'neg':''}">${fmtD(nx)}${d<0?'（超過）':''}</span>`})()}${u.hours!==''&&N(u.hours)>=20?'<br><span class="note">雇用保険の対象</span>':''}</td><td><button class="sm ghost" type="button" data-del="users" data-i="${i}">削除</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>まだ登録がありません。「＋ 利用者を追加」から。</td></tr></tbody>';
+ $('#p-staff').innerHTML=S.staff.length?'<thead><tr>'+SF.map(f=>`<th>${f[1]}</th>`).join('')+'<th></th></tr></thead><tbody>'+S.staff.map((s,i)=>'<tr>'+SF.map(f=>f[2]==='role'?`<td><select data-list="staff" data-i="${i}" data-f="role" aria-label="職種">${ROLES.map(r=>`<option ${s.role===r?'selected':''}>${r}</option>`).join('')}</select></td>`:`<td><input type="${f[2]}" step="0.1" data-list="staff" data-i="${i}" data-f="${f[0]}" value="${esc(s[f[0]]??'')}" aria-label="${f[1]}"></td>`).join('')+`<td><button class="sm ghost" type="button" data-del="staff" data-i="${i}">削除</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>まだ登録がありません。</td></tr></tbody>';
+ const fte=r=>S.staff.filter(s=>s.role===r).reduce((a,s)=>a+N(s.fte),0);const sv=fte('職業指導員'),sl=fte('生活支援員'),sab=S.staff.some(s=>/サビ管|サービス管理/.test(s.role));const n=N(S.sim.users);
+ const c=[[sab,'サービス管理責任者がいる'],[S.staff.some(s=>/管理者/.test(s.role)),'管理者がいる'],[sv>=1&&sl>=1?true:sv>0&&sl>0,`職業指導員${sv}人・生活支援員${sl}人（各1人以上が必要）`],[sv+sl>=n/10,`合計${(sv+sl).toFixed(1)}人：10:1に必要 ${(n/10).toFixed(1)}人`],[sv+sl>=n/7.5,`7.5:1に必要 ${(n/7.5).toFixed(1)}人`]];
+ $('#p-check').innerHTML=S.staff.length?'<h3>配置チェック（平均利用'+n+'名）</h3>'+c.map(x=>`<div class="alert ${x[0]?'info':''}">${x[0]?'OK':'不足'}：${esc(x[1])}</div>`).join(''):''}
+const MF=[['ym','年月','month'],['open','開所日数','number'],['nobe','延べ利用者数','number'],['hrs','総労働時間','number'],['ps','生産活動売上','number'],['pc','生産活動経費','number'],['wg','賃金総額','number']];
+const fy=ym=>{const[y,m]=ym.split('-').map(Number);return m>=4?y:y-1};
+function renderRecords(){const P=N(S.sim.price),U=unitDay();
+ $('#rc-table').innerHTML=S.months.length?'<thead><tr>'+MF.map(f=>`<th>${f[1]}</th>`).join('')+'<th>判定</th><th></th></tr></thead><tbody>'+S.months.map((m,i)=>{const net=N(m.ps)-N(m.pc),ok=net>=N(m.wg);const av=N(m.nobe)?N(m.hrs)/N(m.nobe):0;
+  return'<tr>'+MF.map(f=>`<td><input type="${f[2]}" data-list="months" data-i="${i}" data-f="${f[0]}" value="${esc(m[f[0]]??'')}" aria-label="${f[1]}"></td>`).join('')+`<td><span class="${ok?'pos':'neg'}">${ok?'賃金を賄えた':'賃金不足 '+man(N(m.wg)-net)}</span><br><span class="note">平均${av.toFixed(2)}h/人日・給付費目安${man(N(m.nobe)*U*P)}</span></td><td><button class="sm ghost" type="button" data-del="months" data-i="${i}">削除</button></td></tr>`}).join('')+'</tbody>':'<tbody><tr><td>まだ記録がありません。「＋ 月を追加」から。開所前は空のままで大丈夫です。</td></tr></tbody>';
+ const ys={};for(const m of S.months){if(!m.ym)continue;const k=fy(m.ym);(ys[k]??={nobe:0,hrs:0,ps:0,pc:0,wg:0,n:0});for(const f of['nobe','hrs','ps','pc','wg'])ys[k][f]+=N(m[f]);ys[k].n++}
+ const ks=Object.keys(ys).sort();$('#rc-year').innerHTML=ks.length?'<h3>年度ごとの集計（スコア用）</h3><div class="scroll"><table><thead><tr><th>年度</th><th class="r">月数</th><th class="r">平均労働時間</th><th class="r">生産活動収支</th><th class="r">賃金総額</th><th>判定</th></tr></thead><tbody>'+ks.map(k=>{const y=ys[k],net=y.ps-y.pc,av=y.nobe?y.hrs/y.nobe:0;return`<tr><td>${k}年度</td><td class="r">${y.n}</td><td class="r">${av.toFixed(2)}h（${laborPts(av)}点）</td><td class="r">${man(net)}</td><td class="r">${man(y.wg)}</td><td class="${net>=y.wg?'pos':'neg'}">${net>=y.wg?'達成':'未達'}</td></tr>`}).join('')+'</tbody></table></div><div class="row" style="margin-top:8px"><button class="sm" type="button" id="rc-apply">最新年度の平均労働時間をスコアに反映</button></div>':''}
+function renderComply(){$('#c-list').innerHTML=COMP.map(c=>`<label class="chk ${S.comp[c[0]]?'done':''}"><input type="checkbox" data-bind="comp.${c[0]}"><div><b>${esc(c[1])}</b><small>${esc(c[2])}</small></div></label>`).join('');bindVals($('#c-list'));renderComplyOut()}
+function renderComplyOut(){const f=fullMonth();const base=f.uBase*N(S.sim.price);let loss=0;for(const c of COMP)if(!S.comp[c[0]]&&c[3])loss+=base*c[3];loss=Math.min(loss,base);$('#c-loss').textContent=man(loss*12);$('#c-loss').className='big num '+(loss>0?'neg':'pos')}
+function renderBasics(){$('#b-list').innerHTML=BASICS.map((b,i)=>`<details ${i<3?'open':''}><summary>${esc(b[0])}</summary><p>${esc(b[1])}</p></details>`).join('')}
+
+/* ---------- docs ---------- */
+const DF={plan:[['dn','利用者の呼び名','Aさん'],['dw','本人の希望','パソコンの仕事を覚えて、いずれ一般企業で働きたい'],['dk','課題・配慮','朝が苦手で遅刻が多い。疲れると集中が切れやすい'],['dj','担当する作業','データ入力、封入作業']],
+ kaizen:[['dc','未達の原因','受託単価が低く、作業量が少ない月があった'],['da','改善の打ち手','単価の高い受託を2社開拓、官公需の共同受注窓口に登録']],
+ score:[['dname','事業所名','（事業所名）'],['dy','対象年度','2025年度']],
+ biz:[['dname','事業所名','（事業所名）'],['darea','地域','（市区町村）'],['dwork','生産活動の内容','清掃受託、データ入力、農産物の加工販売']],kitei:[]};
+function renderDocFields(){const k=$('#d-kind').value;$('#d-fields').innerHTML=DF[k].map(f=>`<label class="f">${f[1]}<textarea id="${f[0]}" style="min-height:64px">${esc(f[2])}</textarea></label>`).join('')}
+const dv=id=>($('#'+id)?.value||'').trim();
+function makeDoc(){const k=$('#d-kind').value,f=fullMonth(),sc=scoreTotal(),cf=cashflow();
+ if(k==='plan')return`個別支援計画（下書き）
+利用者：${dv('dn')}　作成日：${fmtD(today())}　見直し予定：${fmtD(addM(today(),6))}
+
+1. 本人の希望（長期目標）
+${dv('dw')}
+
+2. 短期目標（6ヶ月）
+・決まった時間に出勤し、週${Math.round(N(S.sim.hours)*5)}時間の勤務を安定して続ける
+・${dv('dj')}の手順を覚え、確認しながら一人で進められるようになる
+
+3. 課題と配慮
+${dv('dk')}
+
+4. 支援内容
+・職業指導員：${dv('dj')}の手順書を用意し、作業ごとに一緒に確認する
+・生活支援員：生活リズムを週1回ふり返り、体調の変化を記録する
+・休憩の取り方を本人と決め、疲れのサインが出たら声をかける
+
+5. 支援期間・頻度
+週5日・1日${N(S.sim.hours)}時間（雇用契約による）
+
+6. モニタリング
+毎月の面談で振り返り、6ヶ月ごとに計画を見直す
+
+本人の同意：＿＿＿＿＿＿　サービス管理責任者：＿＿＿＿＿＿
+※ アセスメント・担当者会議の内容を反映し、本人に説明・同意を得て交付してください。`;
+ if(k==='kaizen')return`経営改善計画（骨子）
+
+1. 現状
+・生産活動の売上 ${man(f.prodS)}/月、経費 ${man(f.prodC)}/月、収支 ${man(f.prodNet)}/月
+・利用者賃金総額 ${man(f.wageRaw)}/月（${N(S.sim.users)}名×${N(S.sim.hours)}h×${N(S.sim.wage)}円×${N(S.sim.days)}日）
+・差額 ${man(f.prodNet-f.wageRaw)}/月
+
+2. 原因の分析
+${dv('dc')}
+
+3. 改善の方針と打ち手
+${dv('da')}
+
+4. 数値目標
+・生産活動収支を月${man(Math.max(f.wageRaw,f.prodNet)*1.05)}以上にする（賃金総額の105%）
+・年度の生産活動収支 ≥ 年間賃金総額 ${man(f.wageRaw*12)}
+
+5. スケジュール
+1〜3ヶ月目：販路開拓と単価交渉／4〜6ヶ月目：作業工程の見直し／7〜12ヶ月目：月次で収支を確認し、未達月は原因と対策を記録
+
+6. 進捗管理
+毎月の生産活動収支と賃金総額を比較し、管理者が確認する
+※ 様式・提出期限は指定権者の指示に従ってください。`;
+ if(k==='score')return`${dv('dname')}　就労継続支援A型　スコア公表（${dv('dy')}実績）
+
+合計スコア：${sc.total}点（基本報酬区分：${BANDS[bandOf(sc.total)]}）
+
+${sc.parts.map(p=>`・${p[0]}：${p[1]}点`).join('\n')}
+
+【主な取組】
+・労働時間：利用者1日平均${N(S.score.hours)}時間
+・多様な働き方：${DIV.filter((_,i)=>N(S.score.div[i])>0).join('、')||'（記入）'}
+・支援力向上：${SUP.filter((_,i)=>N(S.score.sup[i])>0).join('、')||'（記入）'}
+・地域連携活動：${N(S.score.local)?'（実施内容を記入）':'未実施'}
+
+※ 公表は指定権者の様式に従い、事業所のWebサイト等で行ってください。`;
+ if(k==='biz')return`事業計画書（骨子）　${dv('dname')}
+
+1. 事業の概要
+就労継続支援A型（定員${N(S.sim.cap)}名）を${dv('darea')}で開設する。障害のある方と雇用契約を結び、${dv('dwork')}を通じて賃金と働く力の向上を支援する。
+
+2. 市場と需要
+・地域のA型事業所数と定員、待機の状況（調査結果を記入）
+・紹介元：相談支援事業所、ハローワーク、特別支援学校、医療機関
+
+3. 生産活動
+${dv('dwork')}
+・生産活動の売上 月${man(f.prodS)}、経費 月${man(f.prodC)}、利益 月${man(f.prodNet)}
+・利用者賃金 月${man(f.wageRaw)}（生産活動の利益でまかなう）
+
+4. 人員体制
+管理者兼サービス管理責任者 1名、職業指導員・生活支援員 常勤換算${N(S.sim.nStaff)}名（${S.sim.ratio}:1）
+
+5. 収支計画（フル稼働時・月）
+・給付費 ${man(f.kyufu)}（基本報酬 ${unitDay()}単位/日、1単位${N(S.sim.price)}円）
+・営業利益 ${man(f.profit)}／年 ${man(f.profit*12)}
+・損益分岐 1日平均${breakeven()??'—'}名
+・月次黒字化 ${cf.firstBlack>=0?'開所'+(cf.firstBlack+1)+'ヶ月目':'未達'}
+
+6. 必要資金
+・内装・設備 ${man(N(S.sim.fitout))}、保証金等 ${man(N(S.sim.deposit))}
+・開所前の家賃・人件費 ${N(S.sim.preMonths)}ヶ月分
+・入金待ち（提供月の翌々月入金）と立ち上がり赤字を含む必要資金 ${man(cf.need)}
+
+7. リスクと対策
+・利用者が集まらない → 開所前から紹介元への訪問、体験利用
+・生産活動が赤字 → 受託先を複数確保、官公需・共同受注窓口に登録
+・人員欠如 → サビ管の後継候補を育成、処遇改善加算で採用力を強化`;
+ return`運営規程の目次（就労継続支援A型）
+第1条 事業の目的
+第2条 運営の方針
+第3条 事業所の名称及び所在地
+第4条 従業者の職種、員数及び職務の内容
+第5条 営業日及び営業時間
+第6条 利用定員（${N(S.sim.cap)}名）
+第7条 就労継続支援A型の内容
+第8条 利用者の賃金及び労働時間（雇用契約・最低賃金）
+第9条 利用者から受領する費用の種類及び額
+第10条 通常の事業の実施地域
+第11条 サービス利用に当たっての留意事項
+第12条 緊急時等における対応方法
+第13条 非常災害対策
+第14条 事業の主たる対象とする障害の種類
+第15条 虐待の防止のための措置
+第16条 身体拘束等の禁止
+第17条 業務継続計画・感染症対策
+第18条 苦情解決
+第19条 秘密保持・個人情報の保護
+第20条 その他運営に関する重要事項
+
+チェック
+□ 定員・人員・営業日が指定申請書と一致している
+□ 利用者の賃金・労働時間が就業規則・雇用契約と一致している
+□ 虐待防止・身体拘束・BCP・感染症の規定がある
+□ 自治体のひな形と照合した
+※ 自治体がひな形を公開している場合はそれに合わせてください。`}
+
+/* ---------- AI ---------- */
+let sample=null;
+function ctx(){const f=fullMonth(),cf=cashflow(),sc=scoreTotal(),done=ROAD.flatMap(p=>p.i).filter(i=>S.road[i[0]]).map(i=>i[1]);
+ return`【この事業所のアプリ上の数値】段階:${S.q.stage==='pre'?'開業前':'運営中'}／法人:${S.q.corp}／定員${N(S.sim.cap)}名・平均利用${N(S.sim.users)}名・開所${N(S.sim.days)}日・配置${S.sim.ratio}:1・基本報酬${unitDay()}単位(${BANDS[bandIdx()]})・単価${N(S.sim.price)}円／利用者時給${N(S.sim.wage)}円×${N(S.sim.hours)}h／生産活動 売上${man(f.prodS)}・経費${man(f.prodC)}・利用者賃金${man(f.wageRaw)}／給付費${man(f.kyufu)}／職員人件費${man(f.staff)}／家賃等${man(f.fixed)}／月次営業利益${man(f.profit)}／必要資金${man(cf.need)}／損益分岐${breakeven()}名／スコア${sc.total}点(${sc.parts.map(p=>p[0]+p[1]).join(',')})／ロードマップ完了:${done.length?done.join('、'):'なし'}／未対応の減算項目:${COMP.filter(c=>!S.comp[c[0]]).map(c=>c[1]).join('、')}`}
+const SYS=`あなたは就労継続支援A型事業所の開業・経営に詳しい、日本の障害福祉の経営コンサルタント兼社会保険労務士の視点を持つアドバイザーです。相手は制度をまったく知らない経営者です。
+ルール：やさしい日本語で、結論→理由→具体的な次の一手の順に、短く答える。専門用語には一言の説明を添える。金額は「万円」で概算を示す。
+前提知識：基本報酬は令和6年度改定のスコア方式（7.5:1定員20以下 170点以上791〜60点未満325単位、10:1 727〜296単位、新規1年目は80〜104点とみなし）。利用者賃金は生産活動収支から払う（給付費から払えない）。入金は提供月の翌々月。処遇改善加算はR8.6からA型Ⅰイ10.8%/Ⅰロ11.2%。
+不確かな数値・要件は「要確認」と明記し、確認先（指定権者、国保連、労働局、ハローワーク、JEED、税理士・社労士）を示す。違法・不正受給につながる提案（架空利用、賃金の給付費充当、囲い込み等）は絶対にしない。Markdown記号は使わず、箇条書きは「・」で。`;
+const CHIPS=['ゼロから開業するまで、最初の1ヶ月でやることは？','この数字で黒字化するために一番効く打ち手は？','A型で利益が出やすい生産活動のアイデアを10個','スコアを1区分上げる具体策','使える助成金・加算を優先順に整理して','サビ管が見つからない時はどうする？'];
+function renderChat(){$('#ai-chat').innerHTML=S.chat.map(m=>`<div class="msg ${m.r==='user'?'u':'a'}">${esc(m.t)}</div>`).join('')||'<div class="note">下のボタンか入力欄から質問してください。</div>';$('#ai-chat').scrollTop=1e9}
+async function ask(q){if(!sample||!q.trim())return;S.chat.push({r:'user',t:q});S.chat.push({r:'assistant',t:'考えています…'});renderChat();const bub=$('#ai-chat').lastElementChild;$('#ai-send').disabled=true;
+ const hist=S.chat.slice(-12,-2).map(m=>(m.r==='user'?'相談者：':'あなた：')+m.t).join('\n');
+ try{const r=await sample(`${SYS}\n\n${ctx()}\n\n【これまでの会話】\n${hist||'なし'}\n\n【今回の質問】\n${q}`,{cache:false,onText:({text})=>{bub.textContent=text;S.chat.at(-1).t=text}});S.chat.at(-1).t=r.text;bub.textContent=r.text}
+ catch(e){const m=e&&e.code==='rate_limited'?'混み合っています。少し待ってからもう一度どうぞ。':e&&e.code==='not_granted'?'AIの利用が許可されませんでした。':'うまく答えられませんでした。もう一度お試しください。';S.chat.at(-1).t=m;bub.textContent=m;if(e&&e.code==='not_granted')aiOff()}
+ $('#ai-send').disabled=false;if(S.chat.length>40)S.chat=S.chat.slice(-40);save()}
+function aiOff(){sample=null;$('#ai-off').hidden=false;$('#ai-form').hidden=true;$('#ai-chips').hidden=true;$('#d-ai').hidden=true}
+
+/* ---------- routing ---------- */
+const VIEWS=['home','start','sim','score','money','people','records','comply','docs','ai','basics'];
+const R={home:renderHome,start:renderRoad,sim:()=>{renderBandSelect();bindVals($('#v-sim'));renderSimOut()},score:renderScore,money:()=>{bindVals($('#v-money'));renderMoney()},people:renderPeople,records:renderRecords,comply:renderComply,docs:()=>{},ai:renderChat,basics:renderBasics};
+function route(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'home';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v){a.setAttribute('aria-current','page');const n=$('#nav');n.scrollLeft=a.offsetLeft-n.clientWidth/2+a.clientWidth/2}else a.removeAttribute('aria-current')});R[v]();cur=v}
+let cur='home';
+const rerenderAll=()=>{renderBasics();renderDocFields();route()};
+
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{const el=e.target;
+ if(el.dataset.bind){let v=el.type==='checkbox'?el.checked:el.value;if(el.type==='number'&&v!=='')v=Number(v);if(el.dataset.num)v=Number(v);setP(S,el.dataset.bind,v);save();
+  const sec=el.dataset.bind.split('.')[0];
+  if(sec==='road'){el.closest('.chk')?.classList.toggle('done',v);if(cur==='home')renderHome();else{const all=ROAD.flatMap(p=>p.i);$('#r-prog').textContent=`${all.filter(i=>S.road[i[0]]).length}/${all.length} 完了`}}
+  else if(sec==='comp'){el.closest('.chk')?.classList.toggle('done',v);renderComplyOut()}
+  else if(sec==='sim'){renderSimOut();if(el.dataset.bind!=='sim.band')renderBandSelect()}
+  else if(sec==='score')renderScoreOut();else if(sec==='q')renderMoney();return}
+ if(el.dataset.list){const L=S[el.dataset.list],i=N(el.dataset.i);if(L[i]){L[i][el.dataset.f]=el.value;save()}}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.list){const L=el.dataset.list;setTimeout(()=>{const a=document.activeElement,k=a&&a.dataset&&a.dataset.list?[a.dataset.list,a.dataset.i,a.dataset.f]:null;L==='months'?renderRecords():renderPeople();if(k)document.querySelector(`[data-list="${k[0]}"][data-i="${k[1]}"][data-f="${k[2]}"]`)?.focus()},0)}if(el.dataset.bind==='sim.band')renderBandSelect()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.add){const k=b.dataset.add;if(k==='users')S.users.push({name:'',cert:'',plan:'',hours:'',wage:String(S.sim.wage),memo:''});else if(k==='staff')S.staff.push({name:'',role:'職業指導員',fte:'1',qual:''});else{const d=today();d.setMonth(d.getMonth()-1);S.months.push({ym:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,open:String(S.sim.days),nobe:'',hrs:'',ps:'',pc:'',wg:''})}save();k==='months'?renderRecords():renderPeople();return}
+ if(b.dataset.del){S[b.dataset.del].splice(N(b.dataset.i),1);save();b.dataset.del==='months'?renderRecords():renderPeople();return}
+ if(b.id==='rc-apply'){const ys={};for(const m of S.months){if(!m.ym)continue;const k=fy(m.ym);(ys[k]??={n:0,h:0});ys[k].n+=N(m.nobe);ys[k].h+=N(m.hrs)}const k=Object.keys(ys).sort().at(-1);if(k&&ys[k].n){S.score.hours=Math.round(ys[k].h/ys[k].n*100)/100;save();b.textContent=`スコアに反映しました（${S.score.hours}h）`}return}
+ if(b.id==='sim-reset'){S.sim=clone(DEF.sim);save();R.sim();return}
+ if(b.id==='sc-apply'){S.sim.band='score';save();location.hash='#sim';return}
+ if(b.id==='d-make'){$('#d-out').textContent=makeDoc();$('#d-status').textContent='下書きを作りました';return}
+ if(b.id==='d-ai'){if(!sample)return;const base=makeDoc();const out=$('#d-out');b.disabled=true;$('#d-status').textContent='AIが仕上げています…';
+  sample(`${SYS}\n\n${ctx()}\n\n次の書類の下書きを、指定権者に出せる水準の自然で具体的な文章に仕上げてください。事実が不明な所は「（要記入）」とし、数字は変えないでください。書類本文だけを出力。\n\n${base}`,{cache:false,onText:({text})=>{out.textContent=text}}).then(r=>{out.textContent=r.text;$('#d-status').textContent='AIで仕上げました。必ず人が確認してください'}).catch(()=>{$('#d-status').textContent='AIで仕上げられませんでした'}).finally(()=>{b.disabled=false});return}
+ if(b.id==='d-copy'){navigator.clipboard?.writeText($('#d-out').textContent).then(()=>{$('#d-status').textContent='コピーしました'},()=>{$('#d-status').textContent='コピーできませんでした。選択してコピーしてください'});return}
+ if(b.id==='ai-clear'){S.chat=[];save();renderChat();return}
+ if(b.parentElement?.id==='ai-chips'){ask(b.textContent);return}
+ if(b.id==='exp'){const t=JSON.stringify(S);$('#io').hidden=false;$('#io-t').value=t;navigator.clipboard?.writeText(t).then(()=>{b.textContent='コピーしました'},()=>{});return}
+ if(b.id==='imp'){$('#io').hidden=false;$('#io-t').value='';$('#io-t').focus();return}
+ if(b.id==='io-go'){try{S=merge(clone(DEF),JSON.parse($('#io-t').value));save();$('#io').hidden=true;rerenderAll()}catch(err){$('#io-t').value='読み込めませんでした。書き出したデータをそのまま貼り付けてください。'}return}
+ if(b.id==='io-x'){$('#io').hidden=true;return}
+ if(b.id==='wipe'){$('#wipe-c').hidden=false;return}
+ if(b.id==='wipe-n'){$('#wipe-c').hidden=true;return}
+ if(b.id==='wipe-y'){S=clone(DEF);save();$('#wipe-c').hidden=true;rerenderAll();return}
+});
+$('#d-kind').addEventListener('change',renderDocFields);
+$('#ai-form').addEventListener('submit',e=>{e.preventDefault();const t=$('#ai-in').value;$('#ai-in').value='';ask(t)});
+$('#ai-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();$('#ai-form').requestSubmit()}});
+$('#ai-chips').innerHTML=CHIPS.map(c=>`<button type="button">${esc(c)}</button>`).join('');
+window.addEventListener('hashchange',route);
+rerenderAll();
+
+/* ---------- capabilities ---------- */
+if(window.claude&&claude.use){
+ claude.use('sample').then(s=>{if(s)sample=s;else aiOff()}).catch(aiOff);
+ Promise.all([claude.use('db'),claude.use('user')]).then(async([d,u])=>{if(!d||!u)return;const id=await u.id();if(!id)return;db=d;uid=id;
+  const t=setTimeout(()=>{syncEl.textContent='クラウドに接続できません（この端末に保存）'},10000);
+  try{const snap=await db.doc('data/users/'+uid+'/app').get();clearTimeout(t);
+   if(snap.exists){const v=snap.data();if(v&&v.json&&N(v.at)>N(S.at)){S=merge(clone(DEF),JSON.parse(v.json));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}rerenderAll()}else if(N(S.at)>N(v&&v.at))flush()}else if(S.at)flush();
+   syncEl.textContent='クラウドに保存（あなた専用）'}catch(e){clearTimeout(t);syncEl.textContent='この端末にのみ保存'}}).catch(()=>{});
+}else aiOff();
+}
+</script>
+</body>
+</html>
