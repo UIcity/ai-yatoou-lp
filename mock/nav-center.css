@@ -1,9 +1,9 @@
 /* ---- スマホの下の帯(2026-12-04 オーナーの依頼):ふちから浮かせた角丸の帯。まん中は「山」にのった＋、その真下がホーム ----
-   並び:タスク・トーク|ホーム(上に＋)|カレンダー・ニュース。帯は左右12px・下10px(iPhoneは下のバーの上)あけ、高さ68px。
+   並び:タスク・トーク|ホーム(上に＋)|カレンダー・ニュース。帯は左右12px・下10px(iPhoneは下のバーの上)あけ、高さ74px。
    ホームはほかのタブと同じ形・同じ大きさで、字の高さは5つそろう。＋とホームの押す場所は重ならない。PC(900px以上)は変えない */
 @media (max-width: 899.98px) {
-  html body #homeView .g-nav { --nav-b: max(10px, env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; bottom: var(--nav-b); height: 68px; padding: 0 6px; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; overflow: visible; border-radius: 34px; }
-  html body #homeView .g-nav::before { border: 1px solid rgba(17, 24, 39, .07); border-radius: 34px; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 28px rgba(17, 24, 39, .13), 0 2px 6px rgba(17, 24, 39, .06); }
+  html body #homeView .g-nav { --nav-b: max(10px, env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; bottom: var(--nav-b); height: 74px; padding: 0 6px; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; overflow: visible; border-radius: 37px; }
+  html body #homeView .g-nav::before { border: 1px solid rgba(17, 24, 39, .07); border-radius: 37px; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 28px rgba(17, 24, 39, .13), 0 2px 6px rgba(17, 24, 39, .06); }
   /* 山:帯のふちが、まん中だけなめらかに盛り上がる(押しても何も起きない飾り) */
   html body #homeView .g-nav::after { content: ""; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: -45px; width: 136px; height: 46px; transform: translateX(-50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='46' viewBox='0 0 136 46'%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5V46H0z' fill='%23fff'/%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5' fill='none' stroke='rgba(17,24,39,.08)'/%3E%3C/svg%3E") no-repeat; filter: drop-shadow(0 -4px 6px rgba(17, 24, 39, .05)); }
   html body #homeView .g-nav a[data-tab="tasks"] { order: 1; }
@@ -12,7 +12,8 @@
   html body #homeView .g-nav a[data-tab="cal"] { order: 4; }
   html body #homeView .g-nav a[data-tab="news"] { order: 5; }
   html body #homeView .g-nav a { min-height: 0; padding: 0; justify-content: center; gap: 3px; }
-  html body #homeView .g-nav a svg { width: 56px; height: 30px; padding: 4px 0; }
+  html body #homeView .g-nav a svg { width: 58px; height: 34px; padding: 5px 0; }
+  html body #homeView .g-nav a span { font-size: 11.5px; }
   /* ＋:直径48pxの丸。山の上にのり、下の端は帯の上のふちから6px下 */
   html body #homeView .g-nav .g-add { position: absolute; z-index: 2; left: 50%; right: auto; top: -42px; bottom: auto; transform: translateX(-50%); width: 48px; height: 48px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, #C8417A, #A82C5E); color: #fff; box-shadow: 0 2px 4px rgba(184, 51, 106, .28), 0 8px 18px rgba(184, 51, 106, .30); -webkit-tap-highlight-color: transparent; }
   html body #homeView .g-nav .g-add:hover { background: linear-gradient(160deg, #C8417A, #A82C5E); filter: none; }
@@ -20,26 +21,25 @@
   html body #homeView .g-nav .g-add svg { width: 24px; height: 24px; padding: 0; margin: 0; background: none; box-shadow: none; color: #fff; stroke: #fff; stroke-width: 2.2; }
   html body #homeView .g-nav .g-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   html body #homeView .g-nav .g-add:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-  /* ホーム:絵の帯をほかより少し低くして(30→24px)、＋の丸とのすき間をとる。字の高さはほかと同じ */
-  html body #homeView .g-nav a[data-tab="home"] svg { height: 24px; padding-top: 1px; padding-bottom: 1px; margin-top: 6px; }
+  /* ホーム:絵の帯をほかより少し低くして(34→27px)、＋の丸とのすき間をとる。字の高さはほかと同じ */
+  html body #homeView .g-nav a[data-tab="home"] svg { height: 27px; padding-top: 1.5px; padding-bottom: 1.5px; margin-top: 7px; }
   /* 帯の上に出る物(＋の山・入力欄・まとめて操作・知らせ・中身の下の余白)を、帯と山のぶん上げる */
-  html body #homeView { padding-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
-  html body #homeView .ai-form, html body #homeView .dbt-form { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 68px); padding-bottom: 52px; }
-  html body #homeView .aa-bulk { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 124px); }
-  html body #homeView .dbt-m, html body #homeView .dbt-now { scroll-margin-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
-  html body .htoast { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 126px); }
+  html body #homeView { padding-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 138px); }
+  html body #homeView .ai-form, html body #homeView .dbt-form { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 74px); padding-bottom: 52px; }
+  html body #homeView .aa-bulk { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 130px); }
+  html body #homeView .dbt-m, html body #homeView .dbt-now { scroll-margin-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 138px); }
+  html body .htoast { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 132px); }
 }
-
-/* 下の帯を目立たせる(2026-12-04 オーナーの依頼):白い画面と分かれて見えるよう、帯を濃い色にする。今いる場所は青い帯と白い字 */
+/* 下の帯を目立たせる(2026-12-04 オーナーの依頼):白い画面と分かれて見えるよう、上は白・下は水色のグラデーションに青いふち。今いる場所は青い丸と青い太字 */
 @media (max-width: 899.98px) {
-  html body #homeView nav.g-nav::before { background: #1D2029; border-color: rgba(255, 255, 255, .06); box-shadow: 0 12px 30px rgba(17, 24, 39, .28), 0 3px 8px rgba(17, 24, 39, .14); }
-  html body #homeView nav.g-nav::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='46' viewBox='0 0 136 46'%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5V46H0z' fill='%231D2029'/%3E%3C/svg%3E") no-repeat; filter: drop-shadow(0 -3px 6px rgba(17, 24, 39, .10)); }
-  html body #homeView nav.g-nav a { color: rgba(255, 255, 255, .66); }
-  html body #homeView nav.g-nav a[aria-current="page"] { color: #fff; }
-  html body #homeView nav.g-nav a[aria-current="page"] svg { background: var(--accent, #2156D9); }
-  html body #homeView nav.g-nav a:active svg { background: rgba(255, 255, 255, .12); }
-  html body #homeView nav.g-nav a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 12px; }
-  html body #homeView nav.g-nav .tab-n { box-shadow: 0 0 0 2px #1D2029; }
-  html body #homeView nav.g-nav .tab-dot { background: #6E97FF; box-shadow: 0 0 0 2px #1D2029; }
-  html body #homeView nav.g-nav .g-add { box-shadow: 0 0 0 3px #1D2029, 0 6px 16px rgba(184, 51, 106, .45); }
+  html body #homeView nav.g-nav::before { background: linear-gradient(180deg, #F7F9FF, #D5E2FE); border: 1.5px solid rgba(33, 86, 217, .30); box-shadow: 0 12px 28px rgba(33, 86, 217, .24), 0 2px 6px rgba(33, 86, 217, .10); }
+  html body #homeView nav.g-nav::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='46' viewBox='0 0 136 46'%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5V46H0z' fill='%23F7F9FF'/%3E%3Cpath d='M0 45.5C26 45.5 31 1 68 1s42 44.5 68 44.5' fill='none' stroke='rgba(33,86,217,.30)' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat; filter: none; }
+  html body #homeView nav.g-nav a { color: #3A4560; }
+  html body #homeView nav.g-nav a[aria-current="page"] { color: #2156D9; font-weight: 800; }
+  html body #homeView nav.g-nav a[aria-current="page"] svg { background: #2156D9; color: #fff; }
+  html body #homeView nav.g-nav a:active svg { background: rgba(33, 86, 217, .12); }
+  html body #homeView nav.g-nav a:focus-visible { outline: 2px solid #2156D9; outline-offset: -2px; border-radius: 12px; }
+  html body #homeView nav.g-nav .tab-n { box-shadow: 0 0 0 2px #F7F9FF; }
+  html body #homeView nav.g-nav .tab-dot { background: #2156D9; box-shadow: 0 0 0 2px #F7F9FF; }
+  html body #homeView nav.g-nav .g-add { box-shadow: 0 0 0 3px #F7F9FF, 0 6px 16px rgba(184, 51, 106, .40); }
 }
